@@ -91,10 +91,12 @@ if (backend && geocoder) {
     'CG_processBatch_',
     'CG_retryFailed',
     'CG_startAuto',
+    'CG_installNightlyAutomation_',
+    'CG_autoGeocodeBatch',
     'CG_stopAuto'
   ];
   const missingGeocoderFunctions = geocoderFunctions.filter((name) =>
-    !new RegExp('function\\s+' + name + '\\s*\\(').test(geocoder)
+    !new RegExp('function\s+' + name + '\s*\(').test(geocoder)
   );
   if (missingGeocoderFunctions.length) {
     fail('Customer geocoder feature contract', 'Missing function(s): ' + missingGeocoderFunctions.join(', '));
@@ -102,8 +104,11 @@ if (backend && geocoder) {
     fail('Customer geocoder menu integration', 'The existing spreadsheet onOpen() does not register the geocoder menu.');
   } else if (!geocoder.includes("SHEET_NAME: 'List All Customers Handled by Unit'")) {
     fail('Customer geocoder target sheet', 'Geocoder target sheet is not configured correctly.');
+  } else if (!geocoder.includes("ACTIVE_START_HOUR: 0") || !geocoder.includes("ACTIVE_END_HOUR: 6") ||
+             !geocoder.includes("CG_installNightlyAutomation_();")) {
+    fail('Customer geocoder nightly schedule', 'Automatic geocoding must be enabled at setup and restricted to 00:00–06:00 WIB.');
   } else {
-    pass('Customer geocoder feature and menu contract');
+    pass('Customer geocoder feature and nightly schedule contract');
   }
 }
 
@@ -139,11 +144,23 @@ if (backend && html) {
     'statusVisitChart',
     'acknowledgementVisitChart',
     'visitMatrixSummary',
-    'summaryCustomerModal'
+    'summaryCustomerModal',
+    'customerProfileModal',
+    'customerProfileModalContent',
+    'customerProfileModalClose',
+    'kpiCustomerCoverageNote'
   ];
   const missingIds = requiredIds.filter((id) => !ids.includes(id));
   if (missingIds.length) fail('Dashboard UI structure', 'Missing element IDs: ' + missingIds.join(', '));
   else pass('Dashboard UI required elements');
+
+  if (!backend.includes('getCustomerCoverageSummary_(manifest)') ||
+      !backend.includes('compareVisitLocationWithMaster_') ||
+      !html.includes('openSummaryCustomerProfile(customerLookupKey)')) {
+    fail('Customer coverage and profile history contract', 'Coverage, location discrepancy, or clickable customer profile integration is missing.');
+  } else {
+    pass('Customer coverage, location discrepancy and profile history contract');
+  }
 }
 
 if (failures.length) {
