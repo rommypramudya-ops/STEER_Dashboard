@@ -648,7 +648,7 @@
       html += profileCell('Nilai Piutang', formatAmount(c.receivable));
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat</label><div>' + escapeHtml(address || '-') + '</div></div>';
-      if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat GPS terbaru yang valid</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
+      if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat lokasi pelanggan</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
       html += '</div>';
       html += '<div class="history-heading"><strong>Riwayat Kunjungan</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
       if (data.historyTruncated) html += '<div class="section-note" style="margin-bottom:9px">Menampilkan ' + history.length + ' kunjungan terbaru dari total ' + data.historyCount + ' record.</div>';
