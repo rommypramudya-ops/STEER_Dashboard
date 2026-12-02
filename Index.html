@@ -626,9 +626,9 @@
         const marker = L.marker([m.lat, m.lng], { icon: icon, title: m.customerName || m.customerCode });
         const tooltipText = (m.customerName || m.customerCode) + (m.isVisitedInFilter === false ? ' · Belum dikunjungi pada periode ini' : (m.visitCount ? ' · ' + m.visitCount + ' kunjungan' : ''));
         marker.bindTooltip(escapeHtml(tooltipText), { direction: 'top', offset: [0, -7] });
-        if (Number(m.visitCount || 0) > 0) {
-          marker.on('click', function () { loadCustomerHistory(m.customerLookupKey || m.customerCode); });
-        }
+        marker.on('click', function () {
+          loadCustomerHistory(m.customerLookupKey || m.customerCode, 'detailContent', m.unit || '');
+        });
         markerLayer.addLayer(marker);
         bounds.push([m.lat, m.lng]);
       });
@@ -687,17 +687,17 @@
       }).join('') || '<span class="section-note">Tidak ada marker untuk filter ini.</span>';
     }
 
-    function loadCustomerHistory(customerCode, targetId) {
+    function loadCustomerHistory(customerCode, targetId, unit) {
       if (!customerCode) return;
       const containerId = targetId || 'detailContent';
       selectedCustomerCode = customerCode;
-      document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat riwayat pelanggan...</div>';
+      document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil dan riwayat pelanggan...</div>';
       google.script.run
         .withSuccessHandler(function (data) { renderCustomerDetail(data, containerId); })
         .withFailureHandler(function (error) {
           document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty">' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
         })
-        .getCustomerHistory(customerCode);
+        .getCustomerProfileByMarker(customerCode, unit || '');
     }
 
     function renderCustomerDetail(data, targetId) {
@@ -707,7 +707,7 @@
       let html = '';
       html += '<div class="customer-code">' + escapeHtml(c.customerCode || '-') + '</div>';
       html += '<div class="customer-name">' + escapeHtml(c.customerName || 'Nama pelanggan tidak tersedia') + '</div>';
-      html += '<div class="customer-meta"><span class="pill blue">' + escapeHtml(c.unit || 'Unit tidak diisi') + '</span><span class="pill green">' + formatNumber(c.totalVisits || 0) + ' kunjungan</span></div>';
+      html += '<div class="customer-meta"><span class="pill blue">' + escapeHtml(c.unit || 'Unit tidak diisi') + '</span><span class="pill ' + (data.unvisited ? 'yellow' : 'green') + '">' + (data.unvisited ? 'Belum pernah dikunjungi' : formatNumber(c.totalVisits || 0) + ' kunjungan') + '</span></div>';
       html += '<div class="profile-grid">';
       html += profileCell('Status Pelanggan', c.customerStatus);
       html += profileCell('Pengakuan', c.acknowledgement);
@@ -715,7 +715,10 @@
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master customer</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
       if (c.masterCoordinates) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat Customer Master (referensi)</label><div>' + Number(c.masterCoordinates.lat).toFixed(6) + ', ' + Number(c.masterCoordinates.lng).toFixed(6) + '</div></div>';
-      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat kunjungan terakhir</label><div>' + escapeHtml(address || '-') + '</div></div>';
+      html += '<div class="profile-cell" style="grid-column:1/-1"><label>' + (data.unvisited ? 'Alamat Customer Master' : 'Alamat kunjungan terakhir') + '</label><div>' + escapeHtml(address || '-') + '</div></div>';
+      if (data.unvisited) {
+        html += '<div class="location-difference"><strong>Customer belum pernah dikunjungi</strong><div>Lokasi marker berasal dari koordinat Customer Master dan dapat digunakan sebagai referensi lokasi customer.</div></div>';
+      }
       if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>GPS Kunjungan Terakhir' + (c.latestGpsSource ? ' · ' + escapeHtml(c.latestGpsSource) : '') + '</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
       html += '</div>';
       if (c.discrepancyVisitCount) {
@@ -766,7 +769,7 @@
       document.getElementById('customerProfileModal').classList.add('show');
       document.getElementById('customerProfileModalSubtitle').textContent = 'Memuat profil dan riwayat kunjungan...';
       document.getElementById('customerProfileModalContent').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil pelanggan...</div>';
-      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent');
+      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent', '');
     }
 
     function closeSummaryCustomerProfile() {
