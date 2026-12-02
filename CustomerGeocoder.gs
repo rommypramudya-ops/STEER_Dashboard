@@ -189,9 +189,10 @@ function CG_processBatch_() {
       else stats.errors++;
     }
 
-    // Count eligible rows after this batch, so auto processing can stop accurately.
-    for (let i = 0; i < values.length; i++) {
-      const row = values[i];
+    // Re-read the sheet after writes; do not count rows completed in this execution.
+    const updatedValues = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
+    for (let i = 0; i < updatedValues.length; i++) {
+      const row = updatedValues[i];
       const address = CG_cleanAddress_(row[cols.address - 1]);
       if (!address) continue;
       const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
