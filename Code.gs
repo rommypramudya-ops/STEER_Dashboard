@@ -20,7 +20,7 @@ const CV_CONFIG = Object.freeze({
   CACHE_FOLDER_NAME: 'Customer Visit Dashboard - JSON Cache',
   CACHE_SCHEMA_VERSION: 2,
   // Increment when normalized values change; the next Refresh rebuilds existing shards in place.
-  NORMALIZATION_VERSION: 4,
+  NORMALIZATION_VERSION: 5,
   // Reject coordinates within this many degrees of (0, 0), commonly a GPS placeholder.
   GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01
 });
@@ -257,6 +257,9 @@ function getCustomerHistory(customerCode) {
   const latestValidGps = matches.find(function (r) { return !!r.coordinates; }) || null;
   const allHistoryCount = matches.length;
   const history = matches.slice(0, CV_CONFIG.MAX_HISTORY_ITEMS).map(toHistoryItem_);
+  const discrepancyCount = matches.filter(function (r) {
+    return Array.isArray(r.locationDifferences) && r.locationDifferences.length > 0;
+  }).length;
   return {
     customer: {
       customerCode: latest.customerCode,
@@ -266,7 +269,10 @@ function getCustomerHistory(customerCode) {
       receivable: latest.receivable,
       customerStatus: latest.customerStatus,
       acknowledgement: latest.acknowledgement,
-      address: latest.address || latest.gpsAddress,
+      address: latest.visitAddress || latest.address || latest.gpsAddress,
+      masterAddress: latest.masterAddress || '',
+      locationDifferences: latest.locationDifferences || [],
+      discrepancyVisitCount: discrepancyCount,
       district: latest.district,
       city: latest.city,
       province: latest.province,
@@ -315,7 +321,41 @@ function getMapSegmentData_(manifest, mapFilter) {
     totalVisits: merged.totalVisits,
     uniqueCustomers: merged.uniqueCustomers,
     customersWithGps: merged.markers.length,
-    customersWithoutGps: merged.customersWithoutGps
+    customersWithoutGps: merged.customersWithoutGps,
+    coverage: getCustomerCoverageSummary_(manifest)
+  };
+}
+
+function getCustomerCoverageSummary_(manifest) {
+  const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
+  const ss = SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);
+  const directory = readCustomerDirectory_(ss);
+  const visited = {};
+
+  payloads.forEach(function (payload) {
+    (payload && payload.customers ? payload.customers : []).forEach(function (customer) {
+      const code = cleanText_(customer.customerCode);
+      if (!code) return;
+      const codeKey = normalizeValue_(code);
+      const unitKey = normalizeValue_(displayUnitName_(customer.unit));
+      const exactKey = codeKey + '\u001f' + unitKey;
+      const fallbackKey = codeKey + '\u001f';
+      const directoryEntry = directory.byCodeAndUnit[exactKey] || directory.byCodeAndUnit[fallbackKey];
+      if (!directoryEntry) return;
+      const key = codeKey + '\u001f' + (unitKey || normalizeValue_(displayUnitName_(directoryEntry.unit)));
+      visited[key] = true;
+    });
+  });
+
+  const visitedCustomers = Object.keys(visited).length;
+  const totalCustomers = Number(directory.totalMasterCustomers || 0);
+  return {
+    totalVisits: Number(manifest.totalRecords || 0),
+    visitedCustomers: visitedCustomers,
+    totalCustomers: totalCustomers,
+    remainingCustomers: Math.max(0, totalCustomers - visitedCustomers),
+    coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
   };
 }
 
@@ -634,6 +674,7 @@ function getVisitSummaryCustomers_(manifest, filters) {
         grouped[key] = {
           customerCode: cleanText_(customer.customerCode),
           customerName: cleanText_(customer.customerName) || '(Nama pelanggan tidak tersedia)',
+          customerLookupKey: cleanText_(customer.customerLookupKey) || customer.customerCode || ('NAME:' + normalizeValue_(customer.customerName)),
           visitCount: 0,
           latestVisitDate: '',
           latestVisitSort: 0
@@ -659,6 +700,7 @@ function getVisitSummaryCustomers_(manifest, filters) {
     return {
       customerCode: item.customerCode,
       customerName: item.customerName,
+      customerLookupKey: item.customerLookupKey,
       visitCount: item.visitCount,
       latestVisitDate: item.latestVisitDate
     };
@@ -1052,6 +1094,7 @@ function readCustomerDirectory_(ss) {
     : [];
   const byCodeAndUnit = {};
   const byCode = {};
+  const uniqueMasterCustomers = {};
   const signatureRows = [];
   rows.forEach(function (row) {
     const code = cleanText_(row[columns.code]);
@@ -1081,7 +1124,9 @@ function readCustomerDirectory_(ss) {
     };
     const codeKey = normalizeValue_(code);
     const unitKey = normalizeValue_(displayUnitName_(unit));
-    if (unitKey) byCodeAndUnit[codeKey + '\u001f' + unitKey] = entry;
+    const masterKey = codeKey + '\u001f' + unitKey;
+    uniqueMasterCustomers[masterKey] = true;
+    if (unitKey) byCodeAndUnit[masterKey] = entry;
     if (!byCode[codeKey]) byCode[codeKey] = [];
     byCode[codeKey].push(entry);
     signatureRows.push([code, unit, entry.customerName, entry.address, entry.area, entry.province, rawLat, rawLng]);
@@ -1100,7 +1145,11 @@ function readCustomerDirectory_(ss) {
     const value = b < 0 ? b + 256 : b;
     return ('0' + value.toString(16)).slice(-2);
   }).join('');
-  return { byCodeAndUnit: byCodeAndUnit, signature: signature };
+  return {
+    byCodeAndUnit: byCodeAndUnit,
+    signature: signature,
+    totalMasterCustomers: Object.keys(uniqueMasterCustomers).length
+  };
 }
 
 function detectHeaderRow_(grid) {
@@ -1208,14 +1257,67 @@ function normalizeSourceRows_(values, displayValues, startRow, headerInfo, custo
     record.locationSource = tagCoordinates ? 'Tag GPS'
       : (addressCoordinates ? 'Alamat GPS' : (directoryCoordinates ? 'Customer Directory' : ''));
     if (directoryEntry) {
+      record.masterAddress = directoryEntry.address || '';
+      record.visitAddress = record.address || '';
+      record.locationDifferences = compareVisitLocationWithMaster_(record, directoryEntry);
       record.address = record.address || directoryEntry.address;
       record.customerName = record.customerName || directoryEntry.customerName;
       record.province = record.province || directoryEntry.province;
       record.customerArea = directoryEntry.area;
+    } else {
+      record.masterAddress = '';
+      record.visitAddress = record.address || '';
+      record.locationDifferences = [];
     }
     records.push(record);
   }
   return records;
+}
+
+function compareVisitLocationWithMaster_(record, directoryEntry) {
+  const masterAddress = cleanText_(directoryEntry.address);
+  if (!masterAddress) return [];
+  const differences = [];
+  const masterKey = normalizeLocationText_(masterAddress);
+
+  const visitAddress = cleanText_(record.address);
+  if (visitAddress && normalizeLocationText_(visitAddress) !== masterKey) {
+    differences.push({
+      field: 'Alamat kunjungan',
+      visitValue: visitAddress,
+      masterValue: masterAddress,
+      message: 'Alamat kunjungan berbeda dari alamat customer master.'
+    });
+  }
+
+  const gpsAddress = cleanText_(record.gpsAddress);
+  if (gpsAddress && normalizeLocationText_(gpsAddress) !== masterKey) {
+    differences.push({
+      field: 'Alamat GPS',
+      visitValue: gpsAddress,
+      masterValue: masterAddress,
+      message: 'Alamat GPS berbeda dari alamat customer master.'
+    });
+  }
+
+  const gpsTag = cleanText_(record.gpsTag);
+  if (gpsTag && !parseCoordinates_(gpsTag) && normalizeLocationText_(gpsTag) !== masterKey) {
+    differences.push({
+      field: 'Tag GPS',
+      visitValue: gpsTag,
+      masterValue: masterAddress,
+      message: 'Tag GPS berbeda dari alamat customer master.'
+    });
+  }
+  return differences;
+}
+
+function normalizeLocationText_(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\\bjalan\\b/g, 'jl')
+    .replace(/\\bjln\\b/g, 'jl')
+    .replace(/[^a-z0-9]/g, '');
 }
 
 function groupRecordsByMonth_(records) {
@@ -1808,6 +1910,9 @@ function toHistoryItem_(r) {
     visitStatus: r.visitStatus,
     createdBy: r.createdBy,
     address: r.address,
+    visitAddress: r.visitAddress || r.address,
+    masterAddress: r.masterAddress || '',
+    locationDifferences: r.locationDifferences || [],
     gpsTag: r.gpsTag,
     gpsAddress: r.gpsAddress,
     district: r.district,
