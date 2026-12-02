@@ -115,7 +115,6 @@ if (backend && geocoder) {
 
 if (backend && html) {
   const endpoints = [
-    'getDashboardData',
     'getDashboardBootstrap',
     'getMapSegmentData',
     'getMonthlyVisitTrendSegmentData',
