@@ -1291,7 +1291,7 @@ function compareVisitLocationWithMaster_(record, directoryEntry) {
   }
 
   const gpsAddress = cleanText_(record.gpsAddress);
-  if (gpsAddress && normalizeLocationText_(gpsAddress) !== masterKey) {
+  if (gpsAddress && !parseCoordinates_(gpsAddress) && normalizeLocationText_(gpsAddress) !== masterKey) {
     differences.push({
       field: 'Alamat GPS',
       visitValue: gpsAddress,
@@ -1508,8 +1508,9 @@ function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHi
 function buildCustomerMapGroups_(records) {
   const groups = {};
   records.forEach(function (record) {
-    const key = normalizeValue_(record.customerCode || record.customerName);
-    if (!key) return;
+    const identity = normalizeValue_(record.customerCode || record.customerName);
+    if (!identity) return;
+    const key = identity + '\u001f' + normalizeValue_(displayUnitName_(record.unit));
     if (!groups[key]) groups[key] = [];
     groups[key].push(record);
   });
