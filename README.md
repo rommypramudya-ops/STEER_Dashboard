@@ -67,9 +67,18 @@ The spreadsheet menu **Customer Geocoder** operates on the `List All Customers H
 2. Use **Test address samples** to inspect the address + area + province query before calling Google Maps.
 3. Run **Process next batch (20)** to geocode up to 20 eligible rows.
 4. Use **Retry NOT_FOUND / ERROR** only when failed addresses have been corrected or should be retried.
-5. **Start auto batch** is optional; it runs batches every 10 minutes and removes its trigger when no eligible rows remain. It is not enabled by setup.
+5. **Setup geocoder** automatically installs the recurring trigger. It checks every 10 minutes, but calls Google Maps and processes up to 20 addresses only from 00:00 to 06:00 WIB (Asia/Jakarta). Outside that window it exits without geocoding. The trigger stays installed so newly added or changed addresses are picked up on subsequent nights. Use **Stop auto batch** to disable it.
 
 Existing manually populated coordinates are preserved. Rows successfully geocoded by this module are reprocessed if their address, area, or province query changes. Successful and not-found lookups are cached in a dedicated `_CG_GEOCODE_CACHE` sheet. This feature uses the built-in Apps Script Maps service and may be subject to Google Maps geocoding quotas. It does not run during dashboard refresh.
+
+
+## Customer coverage and profile history
+
+- `TOTAL KUNJUNGAN` counts all valid visit records across all cached periods and is independent of the map month filter.
+- `PELANGGAN DIKUNJUNGI` shows unique visited customers matched to the customer master, against the unique customer-code + unit count in `List All Customers Handled by Unit`.
+- The map month filter changes map markers only; it does not change these two all-time coverage KPIs.
+- Customer history records preserve the master address and the visit address. Differences in visit address, textual GPS address, or a non-coordinate GPS tag are flagged in `Customer Profile & Visit History`.
+- Clicking a customer in the Total Kunjungan list opens a separate profile/history popup.
 
 ## Deployment policy
 
