@@ -155,11 +155,13 @@ if (backend && html) {
   else pass('Dashboard UI required elements');
 
   if (!backend.includes('getCustomerCoverageSummary_(manifest)') ||
+      !backend.includes('cv_coverage_v1_') ||
+      !backend.includes('cache.put(cacheKey, JSON.stringify(summary), 900)') ||
       !backend.includes('compareVisitLocationWithMaster_') ||
       !html.includes('openSummaryCustomerProfile(customerLookupKey)')) {
-    fail('Customer coverage and profile history contract', 'Coverage, location discrepancy, or clickable customer profile integration is missing.');
+    fail('Customer coverage cache and profile history contract', 'Coverage cache, location discrepancy, or clickable customer profile integration is missing.');
   } else {
-    pass('Customer coverage, location discrepancy and profile history contract');
+    pass('Customer coverage cache, location discrepancy and profile history contract');
   }
 }
 
