@@ -191,7 +191,7 @@ if (backend && html) {
     'getMonthlyVisitTrendSegmentData',
     'getVisitMatrixSummarySegmentData',
     'getVisitSummaryCustomers',
-    'getCustomerHistory',
+    'getCustomerProfileByMarker',
     'refreshDashboardData'
   ];
 
