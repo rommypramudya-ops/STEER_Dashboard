@@ -184,6 +184,15 @@ if (backend && html) {
     pass('Customer master map integration and unvisited-customer state');
   }
 
+  if (!backend.includes('customerDirectoryEntries: customerDirectory.entries') ||
+      !backend.includes('customerDirectoryTotal: customerDirectory.totalMasterCustomers') ||
+      !backend.includes('Number(manifest.customerDirectorySnapshot.entryCount || 0) !== context.customerDirectoryEntries.length') ||
+      !backend.includes('Number(manifest.customerDirectorySnapshot.entryCount || 0) !== directory.entries.length')) {
+    fail('Customer master snapshot source context', 'The sync context must pass master entries and totals and repair an empty or incomplete persisted snapshot.');
+  } else {
+    pass('Customer master snapshot source context and repair');
+  }
+
   if (!backend.includes('function CV_refreshCustomerMapSnapshot()') ||
       !backend.includes('function CV_enableDailyMapRefresh()') ||
       !backend.includes("nearMinute(10)") ||
