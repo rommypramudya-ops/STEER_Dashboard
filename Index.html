@@ -714,12 +714,13 @@
       html += profileCell('Nilai Piutang', formatAmount(c.receivable));
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master customer</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
+      if (c.masterCoordinates) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat Customer Master (referensi)</label><div>' + Number(c.masterCoordinates.lat).toFixed(6) + ', ' + Number(c.masterCoordinates.lng).toFixed(6) + '</div></div>';
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat kunjungan terakhir</label><div>' + escapeHtml(address || '-') + '</div></div>';
-      if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat lokasi pelanggan</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
+      if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>GPS Kunjungan Terakhir' + (c.latestGpsSource ? ' · ' + escapeHtml(c.latestGpsSource) : '') + '</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
       html += '</div>';
       if (c.discrepancyVisitCount) {
         html += '<div class="location-difference"><strong>Perhatian: ditemukan perbedaan lokasi</strong>' +
-          formatNumber(c.discrepancyVisitCount) + ' riwayat kunjungan memiliki alamat atau tag GPS yang berbeda dari alamat customer master.</div>';
+          formatNumber(c.discrepancyVisitCount) + ' riwayat kunjungan memiliki perbedaan alamat atau koordinat lebih dari 50 meter dari Customer Master.</div>';
       }
       html += '<div class="history-heading"><strong>Customer Profile &amp; Visit History</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
       if (data.historyTruncated) html += '<div class="section-note" style="margin-bottom:9px">Menampilkan ' + history.length + ' kunjungan terbaru dari total ' + data.historyCount + ' record.</div>';
@@ -734,11 +735,14 @@
         html += '<div class="visit-detail"><b>Status kunjungan:</b> ' + escapeHtml(v.visitStatus || '-') + ' · <b>Dibuat oleh:</b> ' + escapeHtml(v.createdBy || '-') + '</div>';
         if (v.visitAddress || v.address) html += '<div class="visit-detail"><b>Alamat kunjungan:</b> ' + escapeHtml(v.visitAddress || v.address) + '</div>';
         if (v.masterAddress) html += '<div class="visit-detail"><b>Alamat master:</b> ' + escapeHtml(v.masterAddress) + '</div>';
+        if (v.masterCoordinates) html += '<div class="visit-detail"><b>Koordinat master:</b> ' + Number(v.masterCoordinates.lat).toFixed(6) + ', ' + Number(v.masterCoordinates.lng).toFixed(6) + '</div>';
+        if (v.visitCoordinates) html += '<div class="visit-detail"><b>GPS kunjungan:</b> ' + Number(v.visitCoordinates.lat).toFixed(6) + ', ' + Number(v.visitCoordinates.lng).toFixed(6) + (v.locationSource ? ' · ' + escapeHtml(v.locationSource) : '') + '</div>';
         if (v.locationDifferences && v.locationDifferences.length) {
           html += '<div class="location-difference"><strong>Perbedaan lokasi terdeteksi</strong>';
           v.locationDifferences.forEach(function (difference) {
             html += '<div><b>' + escapeHtml(difference.field || 'Lokasi') + ':</b> ' + escapeHtml(difference.visitValue || '-') +
-              ' · <b>Master:</b> ' + escapeHtml(difference.masterValue || '-') + '</div>';
+              ' · <b>Master:</b> ' + escapeHtml(difference.masterValue || '-') +
+              (difference.distanceMeters !== undefined ? ' · <b>Selisih:</b> ' + formatNumber(difference.distanceMeters) + ' m' : '') + '</div>';
           });
           html += '</div>';
         }
