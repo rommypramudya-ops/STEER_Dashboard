@@ -105,10 +105,11 @@ if (backend && geocoder) {
   } else if (!geocoder.includes("SHEET_NAME: 'List All Customers Handled by Unit'")) {
     fail('Customer geocoder target sheet', 'Geocoder target sheet is not configured correctly.');
   } else if (!geocoder.includes("ACTIVE_START_HOUR: 0") || !geocoder.includes("ACTIVE_END_HOUR: 6") ||
-             !geocoder.includes("CG_installNightlyAutomation_();")) {
-    fail('Customer geocoder nightly schedule', 'Automatic geocoding must be enabled at setup and restricted to 00:00–06:00 WIB.');
+             !geocoder.includes("CG_stopAuto_();") ||
+             !geocoder.includes("addItem('5. Enable nightly auto (00:00–06:00 WIB)', 'CG_startAuto')")) {
+    fail('Customer geocoder manual-first contract', 'Geocoder setup must remain manual by default, with optional user-enabled nightly automation.');
   } else {
-    pass('Customer geocoder feature and nightly schedule contract');
+    pass('Customer geocoder manual-first and optional nightly schedule contract');
   }
 }
 
