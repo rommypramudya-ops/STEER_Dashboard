@@ -9,6 +9,7 @@
 const CV_CONFIG = Object.freeze({
   SOURCE_SPREADSHEET_ID: '1VSygqiuAWKSPkjVQ5VLoLXbFZiETAllh8vNnJp3YTfU',
   SOURCE_SHEET_NAME: 'Kunjungan',
+  CUSTOMER_DIRECTORY_SHEET_NAME: 'List All Customers Handled by Unit',
   HEADER_SCAN_ROWS: 30,
   MAX_HISTORY_ITEMS: 300,
   TIME_ZONE: 'Asia/Jakarta',
@@ -19,7 +20,7 @@ const CV_CONFIG = Object.freeze({
   CACHE_FOLDER_NAME: 'Customer Visit Dashboard - JSON Cache',
   CACHE_SCHEMA_VERSION: 2,
   // Increment when normalized values change; the next Refresh rebuilds existing shards in place.
-  NORMALIZATION_VERSION: 3,
+  NORMALIZATION_VERSION: 4,
   // Reject coordinates within this many degrees of (0, 0), commonly a GPS placeholder.
   GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01
 });
@@ -830,6 +831,7 @@ function syncSourceToJsonCache_(forceFull) {
     if (oldManifest.source.spreadsheetId !== sourceIdentity.spreadsheetId ||
         String(oldManifest.source.sheetId) !== String(sourceIdentity.sheetId) ||
         oldManifest.header.signature !== headerSignature ||
+        oldManifest.customerDirectorySignature !== context.customerDirectorySignature ||
         Number(oldManifest.normalizationVersion || 0) !== CV_CONFIG.NORMALIZATION_VERSION ||
         context.lastRow < oldManifest.lastProcessedRow) {
       fullBuild = true;
@@ -852,7 +854,7 @@ function syncSourceToJsonCache_(forceFull) {
       const values = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getValues();
       const displayValues = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getDisplayValues();
       rowsScanned = rowCount;
-      newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo);
+      newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo, context.customerDirectory);
     }
     recordsRead = newRecords.length;
 
@@ -882,6 +884,7 @@ function syncSourceToJsonCache_(forceFull) {
     manifest = {
       schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
       normalizationVersion: CV_CONFIG.NORMALIZATION_VERSION,
+      customerDirectorySignature: context.customerDirectorySignature,
       source: sourceIdentity,
       header: {
         row: context.headerInfo.rowIndex + 1,
@@ -904,7 +907,7 @@ function syncSourceToJsonCache_(forceFull) {
       const values = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getValues();
       const displayValues = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getDisplayValues();
       rowsScanned = rowCount;
-      const newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo);
+      const newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo, context.customerDirectory);
       recordsRead = newRecords.length;
       const grouped = groupRecordsByMonth_(newRecords);
 
@@ -941,6 +944,7 @@ function syncSourceToJsonCache_(forceFull) {
 
     // Advance the pointer even when newly appended rows are blank / unusable.
     manifest.normalizationVersion = CV_CONFIG.NORMALIZATION_VERSION;
+    manifest.customerDirectorySignature = context.customerDirectorySignature;
     manifest.lastProcessedRow = context.lastRow;
     manifest.lastColumn = context.lastColumn;
     manifest.lastSyncedAt = nowIso;
@@ -986,14 +990,101 @@ function getSourceContext_() {
   const scanRows = Math.min(lastRow, CV_CONFIG.HEADER_SCAN_ROWS);
   const headerGrid = sheet.getRange(1, 1, scanRows, lastColumn).getDisplayValues();
   const headerInfo = detectHeaderRow_(headerGrid);
+  const customerDirectory = readCustomerDirectory_(ss);
   return {
     spreadsheet: ss,
     sheet: sheet,
     lastRow: lastRow,
     lastColumn: lastColumn,
     headerInfo: headerInfo,
-    headerDisplay: headerGrid[headerInfo.rowIndex]
+    headerDisplay: headerGrid[headerInfo.rowIndex],
+    customerDirectory: customerDirectory.byCodeAndUnit,
+    customerDirectorySignature: customerDirectory.signature
   };
+}
+
+/** Read customer master coordinates and descriptive fields, indexed by customer code + unit. */
+function readCustomerDirectory_(ss) {
+  const sheet = ss.getSheetByName(CV_CONFIG.CUSTOMER_DIRECTORY_SHEET_NAME);
+  if (!sheet) throw new Error('Tab customer master "' + CV_CONFIG.CUSTOMER_DIRECTORY_SHEET_NAME + '" tidak ditemukan.');
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (lastRow < 1 || lastColumn < 1) throw new Error('Tab customer master tidak memiliki header.');
+
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+  const findColumn = function (aliases) {
+    const wanted = aliases.map(normalizeHeader_);
+    for (let i = 0; i < headers.length; i++) {
+      if (wanted.indexOf(normalizeHeader_(headers[i])) >= 0) return i;
+    }
+    return -1;
+  };
+  const columns = {
+    unit: findColumn(['Unit', 'Unit Usaha', 'Business Unit']),
+    code: findColumn(['Customer Code', 'Kode Pelanggan', 'Kode Customer']),
+    name: findColumn(['Customer Name', 'Nama Pelanggan', 'Nama Customer']),
+    address: findColumn(['Alamat', 'Address']),
+    area: findColumn(['Area']),
+    province: findColumn(['Provinsi', 'Province']),
+    latitude: findColumn(['Latitude', 'Lat']),
+    longitude: findColumn(['Longitude', 'Long', 'Lng', 'Lon'])
+  };
+  if (columns.code < 0 || columns.latitude < 0 || columns.longitude < 0) {
+    throw new Error('Header tab customer master harus memiliki Customer Code, LATITUDE, dan LONGITUDE.');
+  }
+
+  const rows = lastRow > 1
+    ? sheet.getRange(2, 1, lastRow - 1, lastColumn).getValues()
+    : [];
+  const byCodeAndUnit = {};
+  const byCode = {};
+  const signatureRows = [];
+  rows.forEach(function (row) {
+    const code = cleanText_(row[columns.code]);
+    if (!code) return;
+    const unit = columns.unit >= 0 ? cleanText_(row[columns.unit]) : '';
+    const rawLat = row[columns.latitude];
+    const rawLng = row[columns.longitude];
+    const lat = typeof rawLat === 'number' ? rawLat : Number(String(rawLat || '').replace(',', '.'));
+    const lng = typeof rawLng === 'number' ? rawLng : Number(String(rawLng || '').replace(',', '.'));
+    let coordinates = null;
+    if (isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      const tolerance = Number(CV_CONFIG.GPS_NULL_ISLAND_TOLERANCE_DEGREES || 0);
+      if (!(tolerance > 0 && Math.abs(lat) <= tolerance && Math.abs(lng) <= tolerance)) {
+        coordinates = { lat: lat, lng: lng };
+      }
+    }
+    const entry = {
+      unit: unit,
+      customerCode: code,
+      customerName: columns.name >= 0 ? cleanText_(row[columns.name]) : '',
+      address: columns.address >= 0 ? cleanText_(row[columns.address]) : '',
+      area: columns.area >= 0 ? cleanText_(row[columns.area]) : '',
+      province: columns.province >= 0 ? cleanText_(row[columns.province]) : '',
+      coordinates: coordinates
+    };
+    const codeKey = normalizeValue_(code);
+    const unitKey = normalizeValue_(displayUnitName_(unit));
+    if (unitKey) byCodeAndUnit[codeKey + '\u001f' + unitKey] = entry;
+    if (!byCode[codeKey]) byCode[codeKey] = [];
+    byCode[codeKey].push(entry);
+    signatureRows.push([code, unit, entry.customerName, entry.address, entry.area, entry.province, rawLat, rawLng]);
+  });
+
+  // Code-only fallback is safe only when the customer code is unique in the master list.
+  Object.keys(byCode).forEach(function (codeKey) {
+    if (byCode[codeKey].length === 1) byCodeAndUnit[codeKey + '\u001f'] = byCode[codeKey][0];
+  });
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    JSON.stringify(signatureRows),
+    Utilities.Charset.UTF_8
+  );
+  const signature = digest.map(function (b) {
+    const value = b < 0 ? b + 256 : b;
+    return ('0' + value.toString(16)).slice(-2);
+  }).join('');
+  return { byCodeAndUnit: byCodeAndUnit, signature: signature };
 }
 
 function detectHeaderRow_(grid) {
@@ -1047,7 +1138,7 @@ function deduplicateVisits_(records) {
   return Array.from(keyed.values()).sort(compareRecordsNewestFirst_);
 }
 
-function normalizeSourceRows_(values, displayValues, startRow, headerInfo) {
+function normalizeSourceRows_(values, displayValues, startRow, headerInfo, customerDirectory) {
   const records = [];
   for (let i = 0; i < values.length; i++) {
     const rawRow = values[i];
@@ -1091,8 +1182,21 @@ function normalizeSourceRows_(values, displayValues, startRow, headerInfo) {
 
     const tagCoordinates = parseCoordinates_(record.gpsTag);
     const addressCoordinates = parseCoordinates_(record.gpsAddress);
-    record.coordinates = tagCoordinates || addressCoordinates;
-    record.locationSource = tagCoordinates ? 'Tag GPS' : (addressCoordinates ? 'Alamat GPS' : '');
+    const codeKey = normalizeValue_(record.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(record.unit));
+    const directoryEntry = customerDirectory
+      ? (customerDirectory[codeKey + '\u001f' + unitKey] || customerDirectory[codeKey + '\u001f'] || null)
+      : null;
+    const directoryCoordinates = directoryEntry ? directoryEntry.coordinates : null;
+    record.coordinates = tagCoordinates || addressCoordinates || directoryCoordinates;
+    record.locationSource = tagCoordinates ? 'Tag GPS'
+      : (addressCoordinates ? 'Alamat GPS' : (directoryCoordinates ? 'Customer Directory' : ''));
+    if (directoryEntry) {
+      record.address = record.address || directoryEntry.address;
+      record.customerName = record.customerName || directoryEntry.customerName;
+      record.province = record.province || directoryEntry.province;
+      record.customerArea = directoryEntry.area;
+    }
     records.push(record);
   }
   return records;
