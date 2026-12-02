@@ -20,7 +20,7 @@ const CV_CONFIG = Object.freeze({
   CACHE_FOLDER_NAME: 'Customer Visit Dashboard - JSON Cache',
   CACHE_SCHEMA_VERSION: 2,
   // Increment when normalized values change; the next Refresh rebuilds existing shards in place.
-  NORMALIZATION_VERSION: 5,
+  NORMALIZATION_VERSION: 6,
   // Reject coordinates within this many degrees of (0, 0), commonly a GPS placeholder.
   GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01
 });
@@ -349,7 +349,7 @@ function getCustomerHistory(customerCode) {
   if (!matches.length) throw new Error('Data pelanggan tidak ditemukan: ' + code);
 
   const latest = matches[0];
-  const latestValidGps = matches.find(function (r) { return !!r.coordinates; }) || null;
+  const latestValidGps = matches.find(function (r) { return !!r.visitCoordinates; }) || null;
   const allHistoryCount = matches.length;
   const history = matches.slice(0, CV_CONFIG.MAX_HISTORY_ITEMS).map(toHistoryItem_);
   const discrepancyCount = matches.filter(function (r) {
@@ -366,6 +366,7 @@ function getCustomerHistory(customerCode) {
       acknowledgement: latest.acknowledgement,
       address: latest.visitAddress || latest.gpsAddress || '',
       masterAddress: latest.masterAddress || '',
+      masterCoordinates: latest.masterCoordinates || null,
       locationDifferences: latest.locationDifferences || [],
       discrepancyVisitCount: discrepancyCount,
       district: latest.district,
@@ -374,8 +375,9 @@ function getCustomerHistory(customerCode) {
       postalCode: latest.postalCode,
       latestVisitDate: latest.visitDateText,
       totalVisits: allHistoryCount,
-      latestGps: latestValidGps ? latestValidGps.coordinates : null,
-      latestGpsDate: latestValidGps ? latestValidGps.visitDateText : ''
+      latestGps: latestValidGps ? latestValidGps.visitCoordinates : null,
+      latestGpsDate: latestValidGps ? latestValidGps.visitDateText : '',
+      latestGpsSource: latestValidGps ? latestValidGps.locationSource : ''
     },
     history: history,
     historyCount: allHistoryCount,
@@ -1586,7 +1588,11 @@ function normalizeSourceRows_(values, displayValues, startRow, headerInfo, custo
       ? (customerDirectory[codeKey + '\u001f' + unitKey] || customerDirectory[codeKey + '\u001f'] || null)
       : null;
     const directoryCoordinates = directoryEntry ? directoryEntry.coordinates : null;
-    record.coordinates = tagCoordinates || addressCoordinates || directoryCoordinates;
+    // Keep master and visit GPS separate. "coordinates" remains the effective
+    // location used by downstream map/history consumers (visit first, master fallback).
+    record.visitCoordinates = tagCoordinates || addressCoordinates || null;
+    record.masterCoordinates = directoryCoordinates || null;
+    record.coordinates = record.visitCoordinates || directoryCoordinates;
     record.locationSource = tagCoordinates ? 'Tag GPS'
       : (addressCoordinates ? 'Alamat GPS' : (directoryCoordinates ? 'Customer Directory' : ''));
     if (directoryEntry) {
@@ -1600,6 +1606,7 @@ function normalizeSourceRows_(values, displayValues, startRow, headerInfo, custo
     } else {
       record.masterAddress = '';
       record.visitAddress = record.address || '';
+      record.masterCoordinates = null;
       record.locationDifferences = [];
     }
     records.push(record);
@@ -1608,13 +1615,12 @@ function normalizeSourceRows_(values, displayValues, startRow, headerInfo, custo
 }
 
 function compareVisitLocationWithMaster_(record, directoryEntry) {
-  const masterAddress = cleanText_(directoryEntry.address);
-  if (!masterAddress) return [];
   const differences = [];
+  const masterAddress = cleanText_(directoryEntry.address);
   const masterKey = normalizeLocationText_(masterAddress);
 
   const visitAddress = cleanText_(record.address);
-  if (visitAddress && normalizeLocationText_(visitAddress) !== masterKey) {
+  if (masterAddress && visitAddress && normalizeLocationText_(visitAddress) !== masterKey) {
     differences.push({
       field: 'Alamat kunjungan',
       visitValue: visitAddress,
@@ -1624,7 +1630,7 @@ function compareVisitLocationWithMaster_(record, directoryEntry) {
   }
 
   const gpsAddress = cleanText_(record.gpsAddress);
-  if (gpsAddress && !parseCoordinates_(gpsAddress) && normalizeLocationText_(gpsAddress) !== masterKey) {
+  if (masterAddress && gpsAddress && !parseCoordinates_(gpsAddress) && normalizeLocationText_(gpsAddress) !== masterKey) {
     differences.push({
       field: 'Alamat GPS',
       visitValue: gpsAddress,
@@ -1634,7 +1640,7 @@ function compareVisitLocationWithMaster_(record, directoryEntry) {
   }
 
   const gpsTag = cleanText_(record.gpsTag);
-  if (gpsTag && !parseCoordinates_(gpsTag) && normalizeLocationText_(gpsTag) !== masterKey) {
+  if (masterAddress && gpsTag && !parseCoordinates_(gpsTag) && normalizeLocationText_(gpsTag) !== masterKey) {
     differences.push({
       field: 'Tag GPS',
       visitValue: gpsTag,
@@ -1642,9 +1648,42 @@ function compareVisitLocationWithMaster_(record, directoryEntry) {
       message: 'Tag GPS berbeda dari alamat customer master.'
     });
   }
+
+  const visitCoordinates = record.visitCoordinates ||
+    parseCoordinates_(record.gpsTag) || parseCoordinates_(record.gpsAddress);
+  const masterCoordinates = directoryEntry.coordinates || null;
+  if (visitCoordinates && masterCoordinates) {
+    const distanceMeters = calculateCoordinateDistanceMeters_(visitCoordinates, masterCoordinates);
+    // Ignore small GPS drift; report only meaningful differences above 50 metres.
+    if (distanceMeters > 50) {
+      differences.push({
+        field: 'Koordinat GPS',
+        visitValue: formatCoordinatePair_(visitCoordinates),
+        masterValue: formatCoordinatePair_(masterCoordinates),
+        distanceMeters: Math.round(distanceMeters),
+        message: 'Koordinat GPS kunjungan berbeda lebih dari 50 meter dari koordinat customer master.'
+      });
+    }
+  }
   return differences;
 }
 
+function formatCoordinatePair_(coordinates) {
+  if (!coordinates) return '';
+  return Number(coordinates.lat).toFixed(6) + ', ' + Number(coordinates.lng).toFixed(6);
+}
+
+function calculateCoordinateDistanceMeters_(a, b) {
+  const toRadians = function (degrees) { return degrees * Math.PI / 180; };
+  const lat1 = toRadians(Number(a.lat));
+  const lat2 = toRadians(Number(b.lat));
+  const deltaLat = toRadians(Number(b.lat) - Number(a.lat));
+  const deltaLng = toRadians(Number(b.lng) - Number(a.lng));
+  const sinLat = Math.sin(deltaLat / 2);
+  const sinLng = Math.sin(deltaLng / 2);
+  const h = sinLat * sinLat + Math.cos(lat1) * Math.cos(lat2) * sinLng * sinLng;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 function normalizeLocationText_(value) {
   return String(value || '')
     .toLowerCase()
@@ -2286,6 +2325,9 @@ function toHistoryItem_(r) {
     visitAddress: r.visitAddress || '',
     masterAddress: r.masterAddress || '',
     locationDifferences: r.locationDifferences || [],
+    masterCoordinates: r.masterCoordinates || null,
+    visitCoordinates: r.visitCoordinates || null,
+    locationSource: r.locationSource || '',
     gpsTag: r.gpsTag,
     gpsAddress: r.gpsAddress,
     district: r.district,
@@ -2293,8 +2335,8 @@ function toHistoryItem_(r) {
     province: r.province,
     postalCode: r.postalCode,
     notes: r.notes,
-    lat: r.coordinates ? r.coordinates.lat : null,
-    lng: r.coordinates ? r.coordinates.lng : null,
+    lat: r.visitCoordinates ? r.visitCoordinates.lat : null,
+    lng: r.visitCoordinates ? r.visitCoordinates.lng : null,
     rowNumber: r.rowNumber
   };
 }
