@@ -342,6 +342,45 @@ function getMapSegmentData_(manifest, mapFilter) {
  * Cache the small summary to avoid re-reading every monthly map shard and the
  * entire customer master sheet on every dashboard request.
  */
+/** Write the current customer master rows once per directory signature. */
+function writeCustomerDirectorySnapshot_(rootFolder, entries, signature, totalMasterCustomers) {
+  const folder = getSystemFolder_(rootFolder);
+  const payload = {
+    schemaVersion: 1,
+    signature: signature,
+    totalMasterCustomers: Number(totalMasterCustomers || 0),
+    generatedAt: new Date().toISOString(),
+    entries: entries || []
+  };
+  const content = JSON.stringify(payload);
+  const iterator = folder.getFilesByName('customer_directory.json');
+  const file = iterator.hasNext()
+    ? iterator.next()
+    : folder.createFile('customer_directory.json', content, MimeType.PLAIN_TEXT);
+  if (iterator.hasNext()) {}
+  if (file.getBlob().getDataAsString('UTF-8') !== content) file.setContent(content);
+  return {
+    fileId: file.getId(),
+    signature: signature,
+    totalMasterCustomers: payload.totalMasterCustomers,
+    entryCount: payload.entries.length,
+    updatedAt: payload.generatedAt
+  };
+}
+
+/** Read the persisted customer master snapshot; never scan the live sheet here. */
+function readCustomerDirectorySnapshot_(manifest) {
+  const info = manifest.customerDirectorySnapshot;
+  if (!info || !info.fileId) {
+    throw new Error('CUSTOMER_DIRECTORY_SNAPSHOT_MISSING: Jalankan Refresh untuk membangun snapshot customer master.');
+  }
+  const payload = readJsonFileById_(info.fileId, 'customer_directory_' + info.signature);
+  if (!payload || payload.signature !== info.signature || !Array.isArray(payload.entries)) {
+    throw new Error('CUSTOMER_DIRECTORY_SNAPSHOT_INVALID: Snapshot customer master tidak valid. Jalankan Refresh.');
+  }
+  return payload;
+}
+
 function getCustomerCoverageSummary_(manifest) {
   const cache = CacheService.getScriptCache();
   const versionParts = [
@@ -366,8 +405,21 @@ function getCustomerCoverageSummary_(manifest) {
 
   const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
   const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
-  const ss = SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);
-  const directory = readCustomerDirectory_(ss);
+  const directorySnapshot = readCustomerDirectorySnapshot_(manifest);
+  const directoryByCodeAndUnit = {};
+  const entries = directorySnapshot.entries || [];
+  const byCode = {};
+  entries.forEach(function (entry) {
+    const codeKey = normalizeValue_(entry.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(entry.unit));
+    const key = codeKey + '\u001f' + unitKey;
+    if (unitKey) directoryByCodeAndUnit[key] = entry;
+    if (!byCode[codeKey]) byCode[codeKey] = [];
+    byCode[codeKey].push(entry);
+  });
+  Object.keys(byCode).forEach(function (codeKey) {
+    if (byCode[codeKey].length === 1) directoryByCodeAndUnit[codeKey + '\u001f'] = byCode[codeKey][0];
+  });
   const visited = {};
   const unmatchedVisited = {};
 
@@ -379,7 +431,7 @@ function getCustomerCoverageSummary_(manifest) {
       const unitKey = normalizeValue_(displayUnitName_(customer.unit));
       const exactKey = codeKey + '\u001f' + unitKey;
       const fallbackKey = codeKey + '\u001f';
-      const directoryEntry = directory.byCodeAndUnit[exactKey] || directory.byCodeAndUnit[fallbackKey];
+      const directoryEntry = directoryByCodeAndUnit[exactKey] || directoryByCodeAndUnit[fallbackKey];
       if (!directoryEntry) {
         unmatchedVisited[exactKey] = true;
         return;
@@ -390,7 +442,7 @@ function getCustomerCoverageSummary_(manifest) {
   });
 
   const visitedCustomers = Object.keys(visited).length;
-  const totalCustomers = Number(directory.totalMasterCustomers || 0);
+  const totalCustomers = Number(directorySnapshot.totalMasterCustomers || 0);
   const summary = {
     totalVisits: Number(manifest.totalRecords || 0),
     visitedCustomers: visitedCustomers,
@@ -1044,6 +1096,18 @@ function syncSourceToJsonCache_(forceFull) {
     manifest.header.fieldColumns = context.headerInfo.fieldColumns;
   }
 
+  // Persist a compact customer-master snapshot so dashboard requests never need
+  // to reopen and scan the source master sheet for coverage calculations.
+  if (!manifest.customerDirectorySnapshot ||
+      manifest.customerDirectorySnapshot.signature !== context.customerDirectorySignature) {
+    manifest.customerDirectorySnapshot = writeCustomerDirectorySnapshot_(
+      folder,
+      context.customerDirectoryEntries,
+      context.customerDirectorySignature,
+      context.customerDirectoryTotal
+    );
+  }
+
   saveCacheManifest_(folder, manifest);
   return {
     mode: manifest.lastSyncMode,
@@ -1140,6 +1204,7 @@ function readCustomerDirectory_(ss) {
   const byCode = {};
   const uniqueMasterCustomers = {};
   const signatureRows = [];
+  const entries = [];
   rows.forEach(function (row) {
     const code = cleanText_(row[columns.code]);
     if (!code) return;
@@ -1170,6 +1235,7 @@ function readCustomerDirectory_(ss) {
     const unitKey = normalizeValue_(displayUnitName_(unit));
     const masterKey = codeKey + '\u001f' + unitKey;
     uniqueMasterCustomers[masterKey] = true;
+    entries.push(entry);
     if (unitKey) byCodeAndUnit[masterKey] = entry;
     if (!byCode[codeKey]) byCode[codeKey] = [];
     byCode[codeKey].push(entry);
@@ -1191,6 +1257,7 @@ function readCustomerDirectory_(ss) {
   }).join('');
   return {
     byCodeAndUnit: byCodeAndUnit,
+    entries: entries,
     signature: signature,
     totalMasterCustomers: Object.keys(uniqueMasterCustomers).length
   };
