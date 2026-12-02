@@ -33,6 +33,10 @@ function onOpen(e) {
   SpreadsheetApp.getUi()
     .createMenu('Customer Visit Dashboard')
     .addItem('Buka Dashboard', 'openCustomerVisitDashboard')
+    .addSeparator()
+    .addItem('Refresh map snapshot sekarang', 'CV_refreshCustomerMapSnapshotFromMenu')
+    .addItem('Aktifkan refresh map harian (06:10 WIB)', 'CV_enableDailyMapRefresh')
+    .addItem('Hentikan refresh map harian', 'CV_disableDailyMapRefresh')
     .addToUi();
 
   // Separate customer geocoding tools; defined in CustomerGeocoder.gs.
@@ -42,6 +46,83 @@ function onOpen(e) {
 /** Rebuilds the custom menu after the script is installed in a bound spreadsheet. */
 function onInstall(e) {
   onOpen(e);
+}
+
+/** Enable one daily master-coordinate snapshot refresh shortly after 06:00 Jakarta time. */
+function CV_enableDailyMapRefresh() {
+  CV_disableDailyMapRefresh_();
+  ScriptApp.newTrigger('CV_refreshCustomerMapSnapshot')
+    .timeBased()
+    .atHour(6)
+    .nearMinute(10)
+    .everyDays(1)
+    .inTimezone(CV_CONFIG.TIME_ZONE)
+    .create();
+  SpreadsheetApp.getUi().alert('Refresh map harian aktif. Snapshot customer master akan diperiksa setiap hari sekitar pukul 06:10 WIB.');
+}
+
+/** User-facing stop action. */
+function CV_disableDailyMapRefresh() {
+  CV_disableDailyMapRefresh_();
+  SpreadsheetApp.getUi().alert('Refresh map harian dihentikan.');
+}
+
+function CV_disableDailyMapRefresh_() {
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === 'CV_refreshCustomerMapSnapshot') {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+}
+
+/** Menu wrapper for an immediate refresh. */
+function CV_refreshCustomerMapSnapshotFromMenu() {
+  const result = CV_refreshCustomerMapSnapshot();
+  SpreadsheetApp.getUi().alert(
+    'MAP SNAPSHOT SELESAI\n\n' +
+    'Customer master: ' + result.totalCustomers + '\n' +
+    'GPS valid: ' + result.customersWithGps + '\n' +
+    'Tanpa GPS valid: ' + result.customersWithoutGps + '\n' +
+    'Status: ' + (result.changed ? 'Snapshot diperbarui.' : 'Tidak ada perubahan.')
+  );
+}
+
+/**
+ * Refresh only the persisted customer-master snapshot. This deliberately avoids
+ * rescanning/rebuilding historical visit JSON and leaves the next manual source
+ * sync to refresh historical profile enrichment if the directory signature changed.
+ */
+function CV_refreshCustomerMapSnapshot() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Snapshot map belum diperbarui.');
+  try {
+    const ss = SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);
+    const directory = readCustomerDirectory_(ss);
+    const manifest = requireCacheManifest_();
+    const oldSignature = manifest.customerDirectorySnapshot
+      ? manifest.customerDirectorySnapshot.signature
+      : '';
+    let changed = oldSignature !== directory.signature;
+    if (changed) {
+      manifest.customerDirectorySnapshot = writeCustomerDirectorySnapshot_(
+        getCacheFolder_(),
+        directory.entries,
+        directory.signature,
+        directory.totalMasterCustomers
+      );
+      saveCacheManifest_(getCacheFolder_(), manifest);
+    }
+    const validGps = directory.entries.filter(function (entry) { return !!entry.coordinates; }).length;
+    return {
+      changed: changed,
+      totalCustomers: directory.totalMasterCustomers,
+      customersWithGps: validGps,
+      customersWithoutGps: directory.totalMasterCustomers - validGps,
+      updatedAt: manifest.customerDirectorySnapshot ? manifest.customerDirectorySnapshot.updatedAt : ''
+    };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /**
@@ -457,6 +538,7 @@ function getCustomerCoverageSummary_(manifest) {
   const versionParts = [
     manifest.lastSyncedAt || '',
     manifest.customerDirectorySignature || '',
+    (manifest.customerDirectorySnapshot && manifest.customerDirectorySnapshot.signature) || '',
     String(manifest.totalRecords || 0),
     String(Object.keys(manifest.monthFiles || {}).length)
   ];
