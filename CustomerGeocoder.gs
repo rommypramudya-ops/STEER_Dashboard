@@ -15,6 +15,9 @@ const CG_CONFIG = Object.freeze({
   DELAY_MS: 700,
   CACHE_VERSION: 'CG_V1',
   COUNTRY: 'Indonesia',
+  TIME_ZONE: 'Asia/Jakarta',
+  ACTIVE_START_HOUR: 0,
+  ACTIVE_END_HOUR: 6,
   TRIGGER_MINUTES: 10
 });
 
@@ -47,7 +50,7 @@ function CG_addMenu_() {
     .addItem('3. Process next batch (20)', 'CG_runBatchFromMenu')
     .addItem('4. Retry NOT_FOUND / ERROR', 'CG_retryFailed')
     .addSeparator()
-    .addItem('5. Start auto batch (every 10 min)', 'CG_startAuto')
+    .addItem('5. Enable nightly auto (00:00–06:00 WIB)', 'CG_startAuto')
     .addItem('6. Stop auto batch', 'CG_stopAuto')
     .addToUi();
 }
@@ -57,13 +60,14 @@ function CG_setup() {
   const sheet = CG_getTargetSheet_();
   const cols = CG_ensureColumns_(sheet);
   CG_getCacheSheet_();
+  CG_installNightlyAutomation_();
   SpreadsheetApp.getUi().alert(
     'GEOCODER READY\n\n' +
     'Target: ' + CG_CONFIG.SHEET_NAME + '\n' +
     'Address: ' + CG_columnLetter_(cols.address) + '\n' +
     'Latitude: ' + CG_columnLetter_(cols.latitude) + '\n' +
     'Longitude: ' + CG_columnLetter_(cols.longitude) + '\n\n' +
-    'Coordinates are placed after PROVINSI. Geocoding runs only when started from this menu.'
+    'Coordinates are placed after PROVINSI. Nightly automatic geocoding is enabled for 00:00–06:00 WIB.'
   );
 }
 
@@ -101,8 +105,9 @@ function CG_runBatchFromMenu() {
 
 /** Trigger entry point; automatically removes itself when no work remains. */
 function CG_autoGeocodeBatch() {
-  const result = CG_processBatch_();
-  if (result.remaining === 0) CG_stopAuto_();
+  const localHour = Number(Utilities.formatDate(new Date(), CG_CONFIG.TIME_ZONE, 'H'));
+  if (localHour < CG_CONFIG.ACTIVE_START_HOUR || localHour >= CG_CONFIG.ACTIVE_END_HOUR) return;
+  CG_processBatch_();
 }
 
 /** Processes at most BATCH_SIZE eligible rows. Safe to run repeatedly. */
@@ -231,17 +236,24 @@ function CG_retryFailed() {
   SpreadsheetApp.getUi().alert(count + ' baris disiapkan untuk retry. Jalankan "Process next batch" untuk memprosesnya.');
 }
 
-/** Starts an opt-in time trigger. It is not created automatically by setup. */
+/** Enables a persistent 10-minute trigger; geocoding itself is restricted to 00:00–06:00 WIB. */
 function CG_startAuto() {
+  CG_installNightlyAutomation_();
+  SpreadsheetApp.getUi().alert('Nightly auto geocoding aktif. Batch maksimal 20 alamat berjalan setiap 10 menit hanya pukul 00:00–06:00 WIB. Di luar jam tersebut trigger tidak melakukan geocoding.');
+}
+
+function CG_installNightlyAutomation_() {
   CG_stopAuto_();
-  ScriptApp.newTrigger('CG_autoGeocodeBatch').timeBased().everyMinutes(CG_CONFIG.TRIGGER_MINUTES).create();
-  SpreadsheetApp.getUi().alert('Auto batch aktif: maksimal 20 alamat per eksekusi, setiap 10 menit. Pilih Stop auto batch untuk menghentikannya.');
+  ScriptApp.newTrigger('CG_autoGeocodeBatch')
+    .timeBased()
+    .everyMinutes(CG_CONFIG.TRIGGER_MINUTES)
+    .create();
 }
 
 /** User-facing stop action. */
 function CG_stopAuto() {
   CG_stopAuto_();
-  SpreadsheetApp.getUi().alert('Auto batch dihentikan.');
+  SpreadsheetApp.getUi().alert('Nightly auto geocoding dihentikan.');
 }
 
 /** Internal trigger cleanup. */
