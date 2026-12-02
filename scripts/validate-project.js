@@ -184,6 +184,16 @@ if (backend && html) {
     pass('Customer master map integration and unvisited-customer state');
   }
 
+  if (!backend.includes('function CV_refreshCustomerMapSnapshot()') ||
+      !backend.includes('function CV_enableDailyMapRefresh()') ||
+      !backend.includes("nearMinute(10)") ||
+      !backend.includes("addItem('Aktifkan refresh map harian (06:10 WIB)'") ||
+      !backend.includes('manifest.customerDirectorySnapshot.signature')) {
+    fail('Daily customer map snapshot refresh', 'Daily 06:10 WIB snapshot refresh must be available from the spreadsheet menu and invalidate coverage cache by snapshot signature.');
+  } else {
+    pass('Daily customer map snapshot refresh');
+  }
+
   if (!backend.includes('function writeAllTimeMapSnapshot_') ||
       !backend.includes('function readAllTimeMapSnapshot_') ||
       !backend.includes('manifest.allTimeMapSnapshot') ||
