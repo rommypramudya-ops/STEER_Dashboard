@@ -435,7 +435,10 @@ function getMapSegmentData_(manifest, mapFilter) {
       city: customer.city,
       province: customer.province,
       latestVisitDate: customer.latestVisitDate,
-      visitCount: Number(customer.visitCount || 0)
+      visitCount: Number(customer.visitCount || 0),
+      coordinates: customer.coordinates || null,
+      coordinateDate: customer.coordinateDate || '',
+      coordinateSource: customer.coordinateSource || ''
     };
     visitByCustomer[codeKey + '\u001f' + unitKey] = visit;
     if (!visitByCode[codeKey]) visitByCode[codeKey] = [];
@@ -453,16 +456,20 @@ function getMapSegmentData_(manifest, mapFilter) {
   });
   Object.keys(masterByKey).forEach(function (masterKey) {
     const entry = masterByKey[masterKey];
-    const coordinates = entry.coordinates;
+    const codeKey = normalizeValue_(entry.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(entry.unit));
+    const visit = visitByCustomer[codeKey + '\u001f' + unitKey] ||
+      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) ? visitByCode[codeKey][0] : null);
+
+    // Visit GPS is authoritative for a visited customer. Customer-master GPS is
+    // only a fallback, so existing Tag GPS values are never hidden by empty
+    // LATITUDE/LONGITUDE columns in the master directory.
+    const coordinates = (visit && visit.coordinates) || entry.coordinates;
     if (!coordinates || !isFinite(Number(coordinates.lat)) || !isFinite(Number(coordinates.lng))) {
       customersWithoutGps++;
       return;
     }
     customersWithGps++;
-    const codeKey = normalizeValue_(entry.customerCode);
-    const unitKey = normalizeValue_(displayUnitName_(entry.unit));
-    const visit = visitByCustomer[codeKey + '\u001f' + unitKey] ||
-      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) ? visitByCode[codeKey][0] : null);
     masterMarkers.push({
       customerCode: entry.customerCode,
       customerLookupKey: entry.customerCode,
@@ -480,9 +487,46 @@ function getMapSegmentData_(manifest, mapFilter) {
       visitCount: visit ? Number(visit.visitCount || 0) : 0,
       lat: Number(coordinates.lat),
       lng: Number(coordinates.lng),
-      coordinateDate: '',
-      coordinateSource: 'Customer Master Geocoding',
+      coordinateDate: visit ? visit.coordinateDate : '',
+      coordinateSource: visit && visit.coordinates ? (visit.coordinateSource || 'Visit GPS') : 'Customer Master Geocoding',
       isVisitedInFilter: !!visit
+    });
+  });
+
+  // Preserve GPS-tagged visits whose customer code/unit has no customer-master
+  // match. These are still real visit locations and should remain visible.
+  (merged.customers || []).forEach(function (customer) {
+    const codeKey = normalizeValue_(customer.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(customer.unit));
+    const exactKey = codeKey + '\u001f' + unitKey;
+    const hasMasterMatch = !!masterByKey[exactKey] ||
+      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) &&
+       Object.keys(masterByKey).some(function (key) {
+         return key.indexOf(codeKey + '\u001f') === 0;
+       }));
+    const coordinates = customer.coordinates;
+    if (hasMasterMatch || !coordinates ||
+        !isFinite(Number(coordinates.lat)) || !isFinite(Number(coordinates.lng))) return;
+    masterMarkers.push({
+      customerCode: customer.customerCode,
+      customerLookupKey: customer.customerLookupKey || customer.customerCode,
+      customerName: customer.customerName || '',
+      unit: displayUnitName_(customer.unit),
+      acknowledgement: customer.acknowledgement || 'Tidak diisi',
+      customerStatus: customer.customerStatus || 'Tidak diisi',
+      visitStatus: customer.visitStatus || '',
+      receivable: customer.receivable,
+      address: customer.address || '',
+      district: customer.district || '',
+      city: customer.city || '',
+      province: customer.province || '',
+      latestVisitDate: customer.latestVisitDate || '',
+      visitCount: Number(customer.visitCount || 0),
+      lat: Number(coordinates.lat),
+      lng: Number(coordinates.lng),
+      coordinateDate: customer.coordinateDate || '',
+      coordinateSource: customer.coordinateSource || 'Tag GPS',
+      isVisitedInFilter: true
     });
   });
 
@@ -493,7 +537,7 @@ function getMapSegmentData_(manifest, mapFilter) {
     markers: masterMarkers,
     totalVisits: merged.totalVisits,
     uniqueCustomers: merged.uniqueCustomers,
-    customersWithGps: customersWithGps,
+    customersWithGps: masterMarkers.length,
     customersWithoutGps: customersWithoutGps,
     coverage: coverage
   };
