@@ -326,7 +326,33 @@ function getMapSegmentData_(manifest, mapFilter) {
   };
 }
 
+/**
+ * Coverage changes only when the source cache or customer directory changes.
+ * Cache the small summary to avoid re-reading every monthly map shard and the
+ * entire customer master sheet on every dashboard request.
+ */
 function getCustomerCoverageSummary_(manifest) {
+  const cache = CacheService.getScriptCache();
+  const versionParts = [
+    manifest.lastSyncedAt || '',
+    manifest.customerDirectorySignature || '',
+    String(manifest.totalRecords || 0),
+    String(Object.keys(manifest.monthFiles || {}).length)
+  ];
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    versionParts.join('|'),
+    Utilities.Charset.UTF_8
+  ).map(function (b) {
+    const value = b < 0 ? b + 256 : b;
+    return ('0' + value.toString(16)).slice(-2);
+  }).join('');
+  const cacheKey = 'cv_coverage_v1_' + digest.substring(0, 40);
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    try { return JSON.parse(cached); } catch (ignore) {}
+  }
+
   const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
   const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
   const ss = SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);
@@ -354,7 +380,7 @@ function getCustomerCoverageSummary_(manifest) {
 
   const visitedCustomers = Object.keys(visited).length;
   const totalCustomers = Number(directory.totalMasterCustomers || 0);
-  return {
+  const summary = {
     totalVisits: Number(manifest.totalRecords || 0),
     visitedCustomers: visitedCustomers,
     totalCustomers: totalCustomers,
@@ -362,6 +388,8 @@ function getCustomerCoverageSummary_(manifest) {
     unmatchedVisitedCustomers: Object.keys(unmatchedVisited).length,
     coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
   };
+  try { cache.put(cacheKey, JSON.stringify(summary), 900); } catch (ignore) {}
+  return summary;
 }
 
 function getMonthlyVisitTrendSegmentData_(manifest, chartFilter) {
