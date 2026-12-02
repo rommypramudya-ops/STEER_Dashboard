@@ -142,6 +142,16 @@ function getDashboardData(filters) {
   };
 }
 
+/** Lightweight first-paint endpoint: manifest metadata and filter options only. */
+function getDashboardBootstrap() {
+  const manifest = requireCacheManifest_();
+  return {
+    meta: buildDashboardMeta_(manifest, { markers: [], customersWithoutGps: 0 }),
+    filters: normalizeSegmentFilters_({}),
+    options: buildFilterOptionsFromManifest_(manifest)
+  };
+}
+
 /** Read only the CUSTOMER_MAP function partitions required by the map filter. */
 function getMapSegmentData(filters) {
   const manifest = requireCacheManifest_();
