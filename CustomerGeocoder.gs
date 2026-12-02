@@ -103,7 +103,7 @@ function CG_runBatchFromMenu() {
   );
 }
 
-/** Trigger entry point; automatically removes itself when no work remains. */
+/** Trigger entry point; geocoding is allowed only during the configured Jakarta-time window. */
 function CG_autoGeocodeBatch() {
   const localHour = Number(Utilities.formatDate(new Date(), CG_CONFIG.TIME_ZONE, 'H'));
   if (localHour < CG_CONFIG.ACTIVE_START_HOUR || localHour >= CG_CONFIG.ACTIVE_END_HOUR) return;
