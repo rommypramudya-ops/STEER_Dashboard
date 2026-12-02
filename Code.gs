@@ -332,6 +332,7 @@ function getCustomerCoverageSummary_(manifest) {
   const ss = SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);
   const directory = readCustomerDirectory_(ss);
   const visited = {};
+  const unmatchedVisited = {};
 
   payloads.forEach(function (payload) {
     (payload && payload.customers ? payload.customers : []).forEach(function (customer) {
@@ -342,7 +343,10 @@ function getCustomerCoverageSummary_(manifest) {
       const exactKey = codeKey + '\u001f' + unitKey;
       const fallbackKey = codeKey + '\u001f';
       const directoryEntry = directory.byCodeAndUnit[exactKey] || directory.byCodeAndUnit[fallbackKey];
-      if (!directoryEntry) return;
+      if (!directoryEntry) {
+        unmatchedVisited[exactKey] = true;
+        return;
+      }
       const key = codeKey + '\u001f' + (unitKey || normalizeValue_(displayUnitName_(directoryEntry.unit)));
       visited[key] = true;
     });
@@ -355,6 +359,7 @@ function getCustomerCoverageSummary_(manifest) {
     visitedCustomers: visitedCustomers,
     totalCustomers: totalCustomers,
     remainingCustomers: Math.max(0, totalCustomers - visitedCustomers),
+    unmatchedVisitedCustomers: Object.keys(unmatchedVisited).length,
     coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
   };
 }
