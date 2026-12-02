@@ -405,33 +405,36 @@
     }
 
     function loadDashboard() {
-      invalidateSegmentRequests();
       showLoading(true, 'Memuat ringkasan dashboard...');
       hideError();
       google.script.run
-        .withSuccessHandler(function (bootstrap) {
-          latestDashboardData = {
-            meta: bootstrap.meta || {},
-            options: bootstrap.options || {},
-            filters: bootstrap.filters || {},
-            map: null,
-            chart: null,
-            visitSummary: null
-          };
-          document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
-          populateFilters(bootstrap.options || {});
-          setDashboardControlsEnabled(true);
-          updateMetadata(bootstrap.meta || {});
-          showLoading(false);
-
-          // Load heavy sections independently so one slow segment does not
-          // block the first paint or the other dashboard sections.
-          loadMapSegment();
-          loadChartSegment();
-          loadVisitSummarySegment();
-        })
+        .withSuccessHandler(startDashboardSegments)
         .withFailureHandler(handleDashboardError)
         .getDashboardBootstrap();
+    }
+
+    function startDashboardSegments(bootstrap) {
+      invalidateSegmentRequests();
+      ['mapPanel', 'chartPanel', 'visitSummaryPanel'].forEach(function (id) { setSegmentBusy(id, false); });
+      latestDashboardData = {
+        meta: bootstrap.meta || {},
+        options: bootstrap.options || {},
+        filters: bootstrap.filters || {},
+        map: null,
+        chart: null,
+        visitSummary: null
+      };
+      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
+      populateFilters(bootstrap.options || {});
+      setDashboardControlsEnabled(true);
+      updateMetadata(bootstrap.meta || {});
+      showLoading(false);
+
+      // Load heavy sections independently so one slow segment does not
+      // block the first paint or the other dashboard sections.
+      loadMapSegment();
+      loadChartSegment();
+      loadVisitSummarySegment();
     }
 
     function invalidateSegmentRequests() {
@@ -516,7 +519,7 @@
       google.script.run
         .withSuccessHandler(function (data) {
           button.disabled = false;
-          renderDashboardResponse(data);
+          startDashboardSegments(data);
           const sync = data && data.meta ? data.meta.sync : null;
           if (sync) {
             document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
