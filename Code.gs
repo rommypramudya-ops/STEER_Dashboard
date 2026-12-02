@@ -236,7 +236,8 @@ function getVisitSummaryCustomers(filters) {
 /** Called only by the Refresh button: sync appended rows, then reload the map, dual trend and combined visit summary. */
 function refreshDashboardData(filters) {
   const syncResult = syncSourceToJsonCache(false);
-  const data = getDashboardData(filters || {});
+  const data = getDashboardBootstrap();
+  data.filters = normalizeSegmentFilters_(filters || {});
   data.meta.sync = syncResult;
   return data;
 }
