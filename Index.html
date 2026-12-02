@@ -565,8 +565,11 @@
       document.getElementById('kpiCustomers').textContent =
         formatNumber(coverage.visitedCustomers !== undefined ? coverage.visitedCustomers : (kpi.uniqueCustomers || 0)) +
         ' / ' + formatNumber(coverage.totalCustomers !== undefined ? coverage.totalCustomers : 0);
+      const unmatchedNote = Number(coverage.unmatchedVisitedCustomers || 0) > 0
+        ? ' · ' + formatNumber(coverage.unmatchedVisitedCustomers) + ' kode kunjungan tidak cocok master'
+        : '';
       const coverageNote = coverage.coveragePercent !== undefined
-        ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi'
+        ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
         : 'Dikunjungi / total customer master';
       document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
       document.getElementById('kpiGps').textContent = formatNumber(kpi.customersWithGps || 0);
