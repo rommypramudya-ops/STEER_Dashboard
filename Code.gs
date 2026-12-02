@@ -385,6 +385,72 @@ function getCustomerHistory(customerCode) {
   };
 }
 
+/**
+ * Marker profile endpoint. A customer-master marker may represent a customer
+ * with no visit history yet. In that case return the master profile and GPS
+ * instead of treating the click as an error.
+ */
+function getCustomerProfileByMarker(customerLookupKey, unit) {
+  const code = cleanText_(customerLookupKey);
+  const unitName = displayUnitName_(unit);
+  if (!code) throw new Error('Kode pelanggan tidak boleh kosong.');
+
+  try {
+    const profile = getCustomerHistory(code);
+    if (profile && profile.customer) {
+      // Preserve the existing visit-history response for visited customers.
+      return profile;
+    }
+  } catch (error) {
+    // Fall through to customer-master lookup for unvisited customers.
+  }
+
+  const manifest = requireCacheManifest_();
+  const snapshot = readCustomerDirectorySnapshot_(manifest);
+  const codeKey = normalizeValue_(code);
+  const unitKey = normalizeValue_(unitName);
+  const exactMatches = (snapshot.entries || []).filter(function (entry) {
+    return normalizeValue_(entry.customerCode) === codeKey &&
+      (!unitKey || normalizeValue_(displayUnitName_(entry.unit)) === unitKey);
+  });
+  const codeMatches = exactMatches.length ? exactMatches : (snapshot.entries || []).filter(function (entry) {
+    return normalizeValue_(entry.customerCode) === codeKey;
+  });
+  const entry = codeMatches[0];
+  if (!entry) throw new Error('Data customer master tidak ditemukan: ' + code);
+
+  return {
+    customer: {
+      customerCode: entry.customerCode,
+      customerLookupKey: entry.customerCode,
+      customerName: entry.customerName || '',
+      unit: displayUnitName_(entry.unit),
+      receivable: '',
+      customerStatus: 'Belum dikunjungi',
+      acknowledgement: 'Belum dikunjungi',
+      address: entry.address || '',
+      masterAddress: entry.address || '',
+      masterCoordinates: entry.coordinates || null,
+      locationDifferences: [],
+      discrepancyVisitCount: 0,
+      district: '',
+      city: entry.area || '',
+      province: entry.province || '',
+      postalCode: '',
+      latestVisitDate: '',
+      totalVisits: 0,
+      latestGps: null,
+      latestGpsDate: '',
+      latestGpsSource: ''
+    },
+    history: [],
+    historyCount: 0,
+    historyTruncated: false,
+    unvisited: true,
+    profileSource: 'Customer Master'
+  };
+}
+
 function requireCacheManifest_() {
   const manifest = readCacheManifest_();
   if (!manifest) {
