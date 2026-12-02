@@ -626,7 +626,9 @@
         const marker = L.marker([m.lat, m.lng], { icon: icon, title: m.customerName || m.customerCode });
         const tooltipText = (m.customerName || m.customerCode) + (m.isVisitedInFilter === false ? ' · Belum dikunjungi pada periode ini' : (m.visitCount ? ' · ' + m.visitCount + ' kunjungan' : ''));
         marker.bindTooltip(escapeHtml(tooltipText), { direction: 'top', offset: [0, -7] });
-        marker.on('click', function () { loadCustomerHistory(m.customerLookupKey || m.customerCode); });
+        if (Number(m.visitCount || 0) > 0) {
+          marker.on('click', function () { loadCustomerHistory(m.customerLookupKey || m.customerCode); });
+        }
         markerLayer.addLayer(marker);
         bounds.push([m.lat, m.lng]);
       });
