@@ -442,7 +442,14 @@ function getMapSegmentData_(manifest, mapFilter) {
   const masterMarkers = [];
   let customersWithGps = 0;
   let customersWithoutGps = 0;
+  const masterByKey = {};
   (snapshot.entries || []).forEach(function (entry) {
+    const key = normalizeValue_(entry.customerCode) + '\u001f' + normalizeValue_(displayUnitName_(entry.unit));
+    const existing = masterByKey[key];
+    if (!existing || (!existing.coordinates && entry.coordinates)) masterByKey[key] = entry;
+  });
+  Object.keys(masterByKey).forEach(function (masterKey) {
+    const entry = masterByKey[masterKey];
     const coordinates = entry.coordinates;
     if (!coordinates || !isFinite(Number(coordinates.lat)) || !isFinite(Number(coordinates.lng))) {
       customersWithoutGps++;
