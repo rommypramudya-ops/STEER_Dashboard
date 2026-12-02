@@ -60,14 +60,15 @@ function CG_setup() {
   const sheet = CG_getTargetSheet_();
   const cols = CG_ensureColumns_(sheet);
   CG_getCacheSheet_();
-  CG_installNightlyAutomation_();
+  // Setup is intentionally manual-only. Users can explicitly enable nightly automation from the sheet menu.
+  CG_stopAuto_();
   SpreadsheetApp.getUi().alert(
     'GEOCODER READY\n\n' +
     'Target: ' + CG_CONFIG.SHEET_NAME + '\n' +
     'Address: ' + CG_columnLetter_(cols.address) + '\n' +
     'Latitude: ' + CG_columnLetter_(cols.latitude) + '\n' +
     'Longitude: ' + CG_columnLetter_(cols.longitude) + '\n\n' +
-    'Coordinates are placed after PROVINSI. Nightly automatic geocoding is enabled for 00:00–06:00 WIB.'
+    'Geocoding berjalan melalui menu Google Sheets. Automatic batch tidak aktif secara default.'
   );
 }
 
@@ -92,6 +93,10 @@ function CG_testAddress() {
 /** Menu wrapper: runs one batch and shows its result. */
 function CG_runBatchFromMenu() {
   const result = CG_processBatch_();
+  if (result.busy) {
+    SpreadsheetApp.getUi().alert('GEOCODER SEDANG BERJALAN\n\nBatch lain masih memproses data. Coba kembali setelah proses selesai.');
+    return;
+  }
   SpreadsheetApp.getUi().alert(
     'BATCH SELESAI\n\n' +
     'Diproses: ' + result.processed + '\n' +
@@ -112,9 +117,10 @@ function CG_autoGeocodeBatch() {
 
 /** Processes at most BATCH_SIZE eligible rows. Safe to run repeatedly. */
 function CG_processBatch_() {
-  const lock = LockService.getScriptLock();
+  // Use a document-scoped lock so geocoding does not block dashboard cache refreshes.
+  const lock = LockService.getDocumentLock() || LockService.getUserLock();
   if (!lock.tryLock(5000)) {
-    return { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: -1 };
+    return { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: -1, busy: true };
   }
 
   try {
