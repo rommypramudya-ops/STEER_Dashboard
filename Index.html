@@ -719,6 +719,11 @@
       });
       html += '</div>';
       document.getElementById(targetId || 'detailContent').innerHTML = html;
+      if (targetId === 'customerProfileModalContent') {
+        document.getElementById('customerProfileModalSubtitle').textContent =
+          (c.customerCode ? c.customerCode + ' · ' : '') + (c.unit || 'Unit tidak diketahui') +
+          ' · ' + formatNumber(data.historyCount || 0) + ' riwayat kunjungan';
+      }
     }
 
     function openSummaryCustomerProfile(customerLookupKey) {
