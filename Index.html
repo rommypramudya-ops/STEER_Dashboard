@@ -118,6 +118,12 @@
     .customer-modal-overlay { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(10,17,40,.48); backdrop-filter: blur(3px); }
     .customer-modal-overlay.show { display: flex; }
     .customer-modal { width: min(620px, 100%); max-height: min(82vh, 760px); display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; border: 1px solid var(--line); background: white; box-shadow: 0 20px 60px rgba(10,17,40,.24); }
+    .customer-profile-modal { width: min(820px, 100%); }
+    .customer-profile-content { overflow: auto; padding: 16px 18px 20px; }
+    .customer-modal-item { width: 100%; text-align: left; font-family: inherit; background: transparent; border: 0; cursor: pointer; }
+    .customer-modal-item:hover, .customer-modal-item:focus-visible { background: #F4F8FA; outline: 2px solid #B9DDED; outline-offset: -2px; }
+    .location-difference { margin: 8px 0; padding: 9px 11px; border-radius: 8px; background: #FFF5E5; border: 1px solid #F2D6A5; color: #80540C; font-size: 10px; line-height: 1.5; }
+    .location-difference strong { display: block; margin-bottom: 3px; }
     .customer-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 17px 18px 13px; border-bottom: 1px solid var(--line); }
     .customer-modal-title { color: var(--navy); font-size: 15px; font-weight: 800; }
     .customer-modal-subtitle { color: var(--muted); font-size: 11px; margin-top: 5px; line-height: 1.5; }
@@ -181,6 +187,18 @@
       <div class="customer-modal-list" id="summaryCustomerModalList"><div class="customer-modal-empty"><span class="spinner"></span> Memuat daftar pelanggan...</div></div>
     </div>
   </div>
+  <div class="customer-modal-overlay" id="customerProfileModal" role="dialog" aria-modal="true" aria-labelledby="customerProfileModalTitle" style="z-index:10001">
+    <div class="customer-modal customer-profile-modal">
+      <div class="customer-modal-header">
+        <div>
+          <div class="customer-modal-title" id="customerProfileModalTitle">Customer Profile &amp; Visit History</div>
+          <div class="customer-modal-subtitle" id="customerProfileModalSubtitle">Memuat profil pelanggan...</div>
+        </div>
+        <button class="customer-modal-close" id="customerProfileModalClose" type="button" aria-label="Tutup">×</button>
+      </div>
+      <div class="customer-profile-content" id="customerProfileModalContent"><div class="customer-modal-empty"><span class="spinner"></span> Memuat profil pelanggan...</div></div>
+    </div>
+  </div>
 
   <main class="app">
     <header class="topbar">
@@ -197,8 +215,8 @@
     <div class="error-banner" id="errorBanner"></div>
 
     <section class="kpis">
-      <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div><div class="kpi-note">Mengikuti filter Customer Visit Map</div></div>
-      <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note">Pelanggan unik pada cakupan peta</div></div>
+      <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div><div class="kpi-note">Seluruh periode · tidak mengikuti filter peta</div></div>
+      <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
       <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Pelanggan dengan GPS valid pada peta</div></div>
       <div class="panel kpi"><div class="kpi-label">TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Tetap dihitung pada cakupan peta</div></div>
     </section>
@@ -323,8 +341,15 @@
         if (event.target.id === 'summaryCustomerModal') closeSummaryCustomerModal();
       });
       document.getElementById('summaryCustomerSearch').addEventListener('input', filterSummaryCustomerList);
+      document.getElementById('customerProfileModalClose').addEventListener('click', closeSummaryCustomerProfile);
+      document.getElementById('customerProfileModal').addEventListener('click', function (event) {
+        if (event.target.id === 'customerProfileModal') closeSummaryCustomerProfile();
+      });
       document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') closeSummaryCustomerModal();
+        if (event.key === 'Escape') {
+          if (document.getElementById('customerProfileModal').classList.contains('show')) closeSummaryCustomerProfile();
+          else closeSummaryCustomerModal();
+        }
       });
 
       document.getElementById('mapColorBy').addEventListener('change', function () {
@@ -533,8 +558,17 @@
     }
 
     function updateKpis(kpi) {
-      document.getElementById('kpiVisits').textContent = formatNumber(kpi.totalVisits || 0);
-      document.getElementById('kpiCustomers').textContent = formatNumber(kpi.uniqueCustomers || 0);
+      const coverage = kpi.coverage || {};
+      document.getElementById('kpiVisits').textContent = formatNumber(
+        coverage.totalVisits !== undefined ? coverage.totalVisits : (kpi.totalVisits || 0)
+      );
+      document.getElementById('kpiCustomers').textContent =
+        formatNumber(coverage.visitedCustomers !== undefined ? coverage.visitedCustomers : (kpi.uniqueCustomers || 0)) +
+        ' / ' + formatNumber(coverage.totalCustomers !== undefined ? coverage.totalCustomers : 0);
+      const coverageNote = coverage.coveragePercent !== undefined
+        ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi'
+        : 'Dikunjungi / total customer master';
+      document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
       document.getElementById('kpiGps').textContent = formatNumber(kpi.customersWithGps || 0);
       document.getElementById('kpiNoGps').textContent = formatNumber(kpi.customersWithoutGps || 0);
     }
@@ -622,19 +656,20 @@
       }).join('') || '<span class="section-note">Tidak ada marker untuk filter ini.</span>';
     }
 
-    function loadCustomerHistory(customerCode) {
+    function loadCustomerHistory(customerCode, targetId) {
       if (!customerCode) return;
+      const containerId = targetId || 'detailContent';
       selectedCustomerCode = customerCode;
-      document.getElementById('detailContent').innerHTML = '<div class="empty-state"><div><span class="spinner"></span>Memuat riwayat pelanggan...</div></div>';
+      document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat riwayat pelanggan...</div>';
       google.script.run
-        .withSuccessHandler(renderCustomerDetail)
+        .withSuccessHandler(function (data) { renderCustomerDetail(data, containerId); })
         .withFailureHandler(function (error) {
-          document.getElementById('detailContent').innerHTML = '<div class="empty-state">' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+          document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty">' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
         })
         .getCustomerHistory(customerCode);
     }
 
-    function renderCustomerDetail(data) {
+    function renderCustomerDetail(data, targetId) {
       const c = data.customer || {};
       const history = data.history || [];
       const address = [c.address, c.district, c.city, c.province, c.postalCode].filter(Boolean).join(', ');
@@ -647,10 +682,15 @@
       html += profileCell('Pengakuan', c.acknowledgement);
       html += profileCell('Nilai Piutang', formatAmount(c.receivable));
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
-      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat</label><div>' + escapeHtml(address || '-') + '</div></div>';
+      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master customer</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
+      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat kunjungan terakhir</label><div>' + escapeHtml(address || '-') + '</div></div>';
       if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat lokasi pelanggan</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
       html += '</div>';
-      html += '<div class="history-heading"><strong>Riwayat Kunjungan</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
+      if (c.discrepancyVisitCount) {
+        html += '<div class="location-difference"><strong>Perhatian: ditemukan perbedaan lokasi</strong>' +
+          formatNumber(c.discrepancyVisitCount) + ' riwayat kunjungan memiliki alamat atau tag GPS yang berbeda dari alamat customer master.</div>';
+      }
+      html += '<div class="history-heading"><strong>Customer Profile &amp; Visit History</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
       if (data.historyTruncated) html += '<div class="section-note" style="margin-bottom:9px">Menampilkan ' + history.length + ' kunjungan terbaru dari total ' + data.historyCount + ' record.</div>';
       html += '<div class="timeline">';
       if (!history.length) html += '<div class="visit-detail">Belum ada riwayat kunjungan.</div>';
@@ -661,14 +701,36 @@
         html += '<div class="visit-detail"><b>No. Hasil:</b> ' + escapeHtml(visitRef) + (v.planId ? ' · <b>Perencanaan:</b> ' + escapeHtml(v.planId) : '') + '</div>';
         html += '<div class="visit-detail"><b>Status:</b> ' + escapeHtml(v.customerStatus || '-') + ' · <b>Pengakuan:</b> ' + escapeHtml(v.acknowledgement || '-') + '</div>';
         html += '<div class="visit-detail"><b>Status kunjungan:</b> ' + escapeHtml(v.visitStatus || '-') + ' · <b>Dibuat oleh:</b> ' + escapeHtml(v.createdBy || '-') + '</div>';
+        if (v.visitAddress || v.address) html += '<div class="visit-detail"><b>Alamat kunjungan:</b> ' + escapeHtml(v.visitAddress || v.address) + '</div>';
+        if (v.masterAddress) html += '<div class="visit-detail"><b>Alamat master:</b> ' + escapeHtml(v.masterAddress) + '</div>';
+        if (v.locationDifferences && v.locationDifferences.length) {
+          html += '<div class="location-difference"><strong>Perbedaan lokasi terdeteksi</strong>';
+          v.locationDifferences.forEach(function (difference) {
+            html += '<div><b>' + escapeHtml(difference.field || 'Lokasi') + ':</b> ' + escapeHtml(difference.visitValue || '-') +
+              ' · <b>Master:</b> ' + escapeHtml(difference.masterValue || '-') + '</div>';
+          });
+          html += '</div>';
+        }
         if (v.reason) html += '<div class="visit-detail"><b>Alasan:</b> ' + escapeHtml(v.reason) + '</div>';
         if (v.responsiblePosition) html += '<div class="visit-detail"><b>Posisi penanggung jawab:</b> ' + escapeHtml(v.responsiblePosition) + '</div>';
-        if (v.receivable !== '' && v.receivable !== null && v.receivable !== undefined) html += '<div class="visit-detail"><b>Nilai piutang:</b> ' + escapeHtml(formatAmount(v.receivable)) + '</div>'; 
+        if (v.receivable !== '' && v.receivable !== null && v.receivable !== undefined) html += '<div class="visit-detail"><b>Nilai piutang:</b> ' + escapeHtml(formatAmount(v.receivable)) + '</div>';
         if (v.notes) html += '<div class="visit-detail"><b>Notes:</b> ' + escapeHtml(v.notes) + '</div>';
         html += '</div>';
       });
       html += '</div>';
-      document.getElementById('detailContent').innerHTML = html;
+      document.getElementById(targetId || 'detailContent').innerHTML = html;
+    }
+
+    function openSummaryCustomerProfile(customerLookupKey) {
+      if (!customerLookupKey) return;
+      document.getElementById('customerProfileModal').classList.add('show');
+      document.getElementById('customerProfileModalSubtitle').textContent = 'Memuat profil dan riwayat kunjungan...';
+      document.getElementById('customerProfileModalContent').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil pelanggan...</div>';
+      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent');
+    }
+
+    function closeSummaryCustomerProfile() {
+      document.getElementById('customerProfileModal').classList.remove('show');
     }
 
     function profileCell(label, value) {
@@ -856,12 +918,18 @@
       }
       let html = '';
       rows.forEach(function (item) {
-        html += '<div class="customer-modal-item"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
+        const lookupKey = item.customerLookupKey || item.customerCode || '';
+        html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
           (item.customerCode ? '<div class="customer-modal-code">' + escapeHtml(item.customerCode) + '</div>' : '') +
           '</div><div class="customer-modal-count">' + formatNumber(item.visitCount || 0) + ' kunjungan' +
-          (item.latestVisitDate ? '<br>Terakhir: ' + escapeHtml(item.latestVisitDate) : '') + '</div></div>';
+          (item.latestVisitDate ? '<br>Terakhir: ' + escapeHtml(item.latestVisitDate) : '') + '</div></button>';
       });
       document.getElementById('summaryCustomerModalList').innerHTML = html;
+      document.getElementById('summaryCustomerModalList').querySelectorAll('[data-customer-key]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          openSummaryCustomerProfile(button.getAttribute('data-customer-key'));
+        });
+      });
     }
 
     function closeSummaryCustomerModal() {
