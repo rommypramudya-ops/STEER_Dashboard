@@ -1045,10 +1045,12 @@ function readCustomerDirectory_(ss) {
     const unit = columns.unit >= 0 ? cleanText_(row[columns.unit]) : '';
     const rawLat = row[columns.latitude];
     const rawLng = row[columns.longitude];
+    const hasLatitude = rawLat !== '' && rawLat !== null && rawLat !== undefined;
+    const hasLongitude = rawLng !== '' && rawLng !== null && rawLng !== undefined;
     const lat = typeof rawLat === 'number' ? rawLat : Number(String(rawLat || '').replace(',', '.'));
     const lng = typeof rawLng === 'number' ? rawLng : Number(String(rawLng || '').replace(',', '.'));
     let coordinates = null;
-    if (isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+    if (hasLatitude && hasLongitude && isFinite(lat) && isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
       const tolerance = Number(CV_CONFIG.GPS_NULL_ISLAND_TOLERANCE_DEGREES || 0);
       if (!(tolerance > 0 && Math.abs(lat) <= tolerance && Math.abs(lng) <= tolerance)) {
         coordinates = { lat: lat, lng: lng };
