@@ -1,0 +1,1856 @@
+/**
+ * CUSTOMER VISIT DASHBOARD
+ * Backend Google Apps Script
+ * Time zone: Asia/Jakarta
+ *
+ * SETUP: edit SOURCE_SPREADSHEET_ID and SOURCE_SHEET_NAME below.
+ */
+
+const CV_CONFIG = Object.freeze({
+  SOURCE_SPREADSHEET_ID: '1VSygqiuAWKSPkjVQ5VLoLXbFZiETAllh8vNnJp3YTfU',
+  SOURCE_SHEET_NAME: 'Kunjungan',
+  HEADER_SCAN_ROWS: 30,
+  MAX_HISTORY_ITEMS: 300,
+  TIME_ZONE: 'Asia/Jakarta',
+  APP_TITLE: 'Customer Visit Dashboard',
+  // Verified active Web App deployment URL used by the Google Sheets menu.
+  DASHBOARD_URL: 'https://script.google.com/a/macros/sreeyasewu.com/s/AKfycby9wwlXuXlPTzr_n0ZtN3cJgl3TzzL1XwtiYjMGhn_5d_NVHZtmdKUJOQCPyzPwuI_nBA/exec',
+  CACHE_FOLDER_ID: '1ph8rlTKZkkO9Kk7BCn0qvunVUTd4cRDt', // Parent folder selected for all dashboard JSON data.
+  CACHE_FOLDER_NAME: 'Customer Visit Dashboard - JSON Cache',
+  CACHE_SCHEMA_VERSION: 2,
+  // Increment when normalized values change; the next Refresh rebuilds existing shards in place.
+  NORMALIZATION_VERSION: 3,
+  // Reject coordinates within this many degrees of (0, 0), commonly a GPS placeholder.
+  GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01
+});
+
+/**
+ * Adds a shortcut menu to the source spreadsheet whenever it is opened.
+ * IMPORTANT: this project must be bound to the source spreadsheet.
+ */
+function onOpen(e) {
+  SpreadsheetApp.getUi()
+    .createMenu('Customer Visit Dashboard')
+    .addItem('Buka Dashboard', 'openCustomerVisitDashboard')
+    .addToUi();
+}
+
+/** Rebuilds the custom menu after the script is installed in a bound spreadsheet. */
+function onInstall(e) {
+  onOpen(e);
+}
+
+/**
+ * Opens a small dialog containing the deployed Web App link.
+ * Apps Script custom-menu handlers cannot navigate the user's browser tab directly;
+ * the user opens the dashboard by clicking the link in this dialog.
+ */
+function openCustomerVisitDashboard() {
+  const ui = SpreadsheetApp.getUi();
+  const dashboardUrl = String(CV_CONFIG.DASHBOARD_URL || '').trim();
+
+  if (dashboardUrl.indexOf('https://script.google.com/') !== 0) {
+    ui.alert(
+      'URL Dashboard belum dikonfigurasi',
+      'Isi CV_CONFIG.DASHBOARD_URL dengan URL Web App dashboard yang aktif, lalu simpan project.',
+      ui.ButtonSet.OK
+    );
+    return;
+  }
+
+  const safeUrl = String(dashboardUrl)
+    .replace(/&/g, '&amp;')
+    .replace(/\"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  const html = HtmlService.createHtmlOutput(
+    '<!DOCTYPE html><html><head><base target="_blank">' +
+    '<style>' +
+      'body{font-family:Arial,sans-serif;padding:18px;color:#17212b;text-align:center;}' +
+      '.open{display:inline-block;background:#16834a;color:#fff;text-decoration:none;' +
+      'padding:11px 20px;border-radius:7px;font-weight:600;margin:8px 0 12px;}' +
+      '.hint{font-size:12px;color:#64748b;line-height:1.5;}' +
+    '</style></head><body>' +
+    '<div>Customer Visit Dashboard siap dibuka.</div>' +
+    '<a class="open" href="' + safeUrl + '" target="_blank" rel="noopener">Buka Dashboard</a>' +
+    '<div class="hint">Dashboard akan terbuka di tab browser baru.</div>' +
+    '</body></html>'
+  ).setWidth(360).setHeight(170);
+
+  ui.showModalDialog(html, 'Customer Visit Dashboard');
+}
+
+const CV_FIELDS = Object.freeze({
+  sequenceNo: ['No.', 'No', 'Nomor'],
+  unit: ['Unit Usaha', 'Unit', 'Business Unit'],
+  customerCode: ['Kode Pelanggan', 'Kode Customer', 'Customer Code', 'Kode Debitur'],
+  customerName: ['Nama Pelanggan', 'Nama Customer', 'Customer Name'],
+  visitId: ['No. Hasil Kunjungan', 'No Hasil Kunjungan', 'Nomor Hasil Kunjungan'],
+  planId: ['No. Perencanaan Kunjungan', 'No Perencanaan Kunjungan', 'Nomor Perencanaan Kunjungan'],
+  visitDate: ['Tanggal Kunjungan', 'Tgl Kunjungan', 'Visit Date'],
+  receivable: ['Nilai Piutang', 'Outstanding', 'AR Balance'],
+  customerStatus: ['Status Pelanggan', 'Status Customer', 'Customer Status'],
+  acknowledgement: ['Pengakuan', 'Pengakuan Piutang', 'Acknowledgement'],
+  reason: ['Alasan', 'Reason'],
+  responsiblePosition: ['Posisi Penanggung Jawab', 'Posisi Penanggungjawab', 'PIC Position'],
+  visitStatus: ['Status Kunjungan', 'Visit Status'],
+  createdBy: ['Dibuat Oleh', 'Created By', 'Pembuat'],
+  address: ['Alamat', 'Address'],
+  gpsTag: ['Tag GPS', 'GPS Tag', 'Tag Lokasi'],
+  gpsAddress: ['Alamat GPS', 'GPS Address', 'Lokasi GPS'],
+  district: ['Kecamatan', 'District'],
+  city: ['Kab/Kota', 'Kabupaten/Kota', 'Kabupaten', 'Kota', 'City'],
+  province: ['Provinsi', 'Province'],
+  postalCode: ['Kode Pos', 'Postal Code'],
+  notes: ['Notes', 'Catatan', 'Keterangan']
+});
+
+const CV_REQUIRED_FIELDS = ['customerCode', 'customerName', 'visitDate'];
+
+/** Web app entry point. */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle(CV_CONFIG.APP_TITLE)
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+/**
+ * Read-only dashboard endpoint. Each dashboard segment owns an independent filter set.
+ * All content is assembled from monthly JSON cache partitions, never from the source table.
+ */
+function getDashboardData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_(filters || {});
+  const map = getMapSegmentData_(manifest, f.map);
+  const chart = getMonthlyVisitTrendSegmentData_(manifest, f.chart);
+  const visitSummary = getVisitMatrixSummarySegmentData_(manifest, f.visitSummary);
+
+  return {
+    meta: buildDashboardMeta_(manifest, map),
+    filters: f,
+    options: buildFilterOptionsFromManifest_(manifest),
+    map: map,
+    kpi: map,
+    markers: map.markers,
+    chart: chart,
+    visitSummary: visitSummary
+  };
+}
+
+/** Read only the CUSTOMER_MAP function partitions required by the map filter. */
+function getMapSegmentData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_({ map: filters || {} });
+  return getMapSegmentData_(manifest, f.map);
+}
+
+/** Read only selected month(s), or the rolling 12 MONTHLY_VISIT_TREND partitions when ALL is selected. */
+function getMonthlyVisitTrendSegmentData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_({ chart: filters || {} });
+  return getMonthlyVisitTrendSegmentData_(manifest, f.chart);
+}
+
+/** Read only ACKNOWLEDGEMENT_SUMMARY partitions required by this card. */
+function getAcknowledgementSummarySegmentData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_({ acknowledgementSummary: filters || {} });
+  return getAcknowledgementSummarySegmentData_(manifest, f.acknowledgementSummary);
+}
+
+/** Read only CUSTOMER_STATUS_SUMMARY partitions required by this card. */
+function getStatusSummarySegmentData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_({ statusSummary: filters || {} });
+  return getStatusSummarySegmentData_(manifest, f.statusSummary);
+}
+
+/** Read only the monthly aggregate partitions required by the combined visit matrix. */
+function getVisitMatrixSummarySegmentData(filters) {
+  const manifest = requireCacheManifest_();
+  const f = normalizeSegmentFilters_({ visitSummary: filters || {} });
+  return getVisitMatrixSummarySegmentData_(manifest, f.visitSummary);
+}
+
+/** Returns the customer names behind one clickable acknowledgement cell in Total Kunjungan. */
+function getVisitSummaryCustomers(filters) {
+  const manifest = requireCacheManifest_();
+  const f = filters || {};
+  const normalizedFilters = {
+    month: cleanText_(f.month) || 'ALL',
+    unit: cleanText_(f.unit) || '',
+    customerStatus: cleanText_(f.customerStatus) || '',
+    acknowledgement: cleanText_(f.acknowledgement) || ''
+  };
+  const monthKeys = selectedMonthKeys_(manifest, normalizedFilters.month);
+
+  // Migrate/build one monthly customer lookup index per request. This keeps the
+  // first popup request bounded and lets the UI show real month-by-month progress.
+  for (let i = 0; i < monthKeys.length; i++) {
+    const monthKey = monthKeys[i];
+    const monthInfo = manifest.monthFiles[monthKey];
+    monthInfo.files = monthInfo.files || {};
+    if (monthInfo.files.summaryCustomers && monthInfo.files.summaryCustomers.fileId) continue;
+
+    const sourceRecords = readSingleMonthCache_(monthInfo);
+    const indexPayload = buildVisitSummaryCustomerIndex_(sourceRecords, monthKey);
+    const indexFile = writeFunctionJson_(
+      getCacheFolder_(),
+      'VISIT_SUMMARY_CUSTOMERS',
+      monthKey,
+      'customers.json',
+      indexPayload,
+      ''
+    );
+    monthInfo.files.summaryCustomers = indexFile;
+    manifest.monthFiles[monthKey] = monthInfo;
+    saveCacheManifest_(getCacheFolder_(), manifest);
+
+    return {
+      ready: false,
+      preparedMonth: monthKey,
+      preparedCount: i + 1,
+      totalMonths: monthKeys.length,
+      remainingMonths: monthKeys.length - i - 1
+    };
+  }
+
+  return getVisitSummaryCustomers_(manifest, normalizedFilters);
+}
+
+/** Called only by the Refresh button: sync appended rows, then reload the map, dual trend and combined visit summary. */
+function refreshDashboardData(filters) {
+  const syncResult = syncSourceToJsonCache(false);
+  const data = getDashboardData(filters || {});
+  data.meta.sync = syncResult;
+  return data;
+}
+
+/** Customer history opens only this customer's monthly JSON files. */
+function getCustomerHistory(customerCode) {
+  const code = cleanText_(customerCode);
+  if (!code) throw new Error('Kode pelanggan tidak boleh kosong.');
+
+  const manifest = requireCacheManifest_();
+  const lookupKey = code.indexOf('NAME:') === 0 ? code : code;
+  const customerHash = customerHistoryHash_(lookupKey);
+  const matches = [];
+
+  Object.keys(manifest.monthFiles || {}).forEach(function (monthKey) {
+    const monthInfo = manifest.monthFiles[monthKey];
+    const historyInfo = monthInfo && monthInfo.historyFiles ? monthInfo.historyFiles[customerHash] : null;
+    if (!historyInfo || !historyInfo.fileId) return;
+    const payload = readJsonFileById_(historyInfo.fileId, 'customer_history_' + customerHash + '_' + monthKey + '_' + monthInfo.updatedAt);
+    const records = Array.isArray(payload) ? payload : (payload.records || []);
+    Array.prototype.push.apply(matches, records);
+  });
+
+  matches.sort(compareRecordsNewestFirst_);
+  if (!matches.length) throw new Error('Data pelanggan tidak ditemukan: ' + code);
+
+  const latest = matches[0];
+  const latestValidGps = matches.find(function (r) { return !!r.coordinates; }) || null;
+  const allHistoryCount = matches.length;
+  const history = matches.slice(0, CV_CONFIG.MAX_HISTORY_ITEMS).map(toHistoryItem_);
+  return {
+    customer: {
+      customerCode: latest.customerCode,
+      customerLookupKey: latest.customerCode || ('NAME:' + normalizeValue_(latest.customerName)),
+      customerName: latest.customerName,
+      unit: displayUnitName_(latest.unit),
+      receivable: latest.receivable,
+      customerStatus: latest.customerStatus,
+      acknowledgement: latest.acknowledgement,
+      address: latest.address || latest.gpsAddress,
+      district: latest.district,
+      city: latest.city,
+      province: latest.province,
+      postalCode: latest.postalCode,
+      latestVisitDate: latest.visitDateText,
+      totalVisits: allHistoryCount,
+      latestGps: latestValidGps ? latestValidGps.coordinates : null,
+      latestGpsDate: latestValidGps ? latestValidGps.visitDateText : ''
+    },
+    history: history,
+    historyCount: allHistoryCount,
+    historyTruncated: allHistoryCount > history.length
+  };
+}
+
+function requireCacheManifest_() {
+  const manifest = readCacheManifest_();
+  if (!manifest) {
+    throw new Error('JSON_CACHE_NOT_INITIALIZED: Cache JSON belum tersedia. Klik Refresh untuk membuat cache pertama kali.');
+  }
+  return manifest;
+}
+
+function buildDashboardMeta_(manifest, mapData) {
+  return {
+    spreadsheetName: manifest.source.spreadsheetName,
+    sheetName: manifest.source.sheetName,
+    headerRow: manifest.header.row,
+    totalSourceRows: manifest.totalRecords || 0,
+    sourceLastRow: manifest.lastProcessedRow || 0,
+    cachedMonthlyFiles: Object.keys(manifest.monthFiles || {}).length,
+    validGpsMarkers: mapData.markers.length,
+    customersWithoutGps: mapData.customersWithoutGps,
+    lastSyncedAt: manifest.lastSyncedAt || '',
+    cacheRootFolderId: CV_CONFIG.CACHE_FOLDER_ID,
+    generatedAt: Utilities.formatDate(new Date(), CV_CONFIG.TIME_ZONE, 'dd MMM yyyy HH:mm:ss')
+  };
+}
+
+function getMapSegmentData_(manifest, mapFilter) {
+  const monthKeys = selectedMonthKeys_(manifest, mapFilter.month);
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
+  const merged = mergeMapShardPayloads_(payloads);
+  return {
+    markers: merged.markers,
+    totalVisits: merged.totalVisits,
+    uniqueCustomers: merged.uniqueCustomers,
+    customersWithGps: merged.markers.length,
+    customersWithoutGps: merged.customersWithoutGps
+  };
+}
+
+function getMonthlyVisitTrendSegmentData_(manifest, chartFilter) {
+  const monthKeys = (!chartFilter.month || chartFilter.month === 'ALL')
+    ? getRollingMonthKeys_()
+    : selectedMonthKeys_(manifest, chartFilter.month);
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'trend');
+  const rows = [];
+  payloads.forEach(function (payload) {
+    if (payload && Array.isArray(payload.groups)) {
+      payload.groups.forEach(function (group) {
+        rows.push({
+          monthKey: payload.monthKey,
+          unit: group.unit,
+          acknowledgement: group.acknowledgement,
+          customerStatus: group.customerStatus,
+          count: Number(group.count || 0)
+        });
+      });
+    }
+  });
+  return buildDualRollingTrendFromAggregateRows_(rows, chartFilter, monthKeys);
+}
+
+function getVisitMatrixSummarySegmentData_(manifest, summaryFilter) {
+  const monthKeys = selectedMonthKeys_(manifest, summaryFilter.month);
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'acknowledgementSummary');
+  const rows = flattenAggregatePayloads_(payloads);
+  return buildVisitMatrixSummaryFromAggregateRows_(rows, summaryFilter);
+}
+
+function getAcknowledgementSummarySegmentData_(manifest, summaryFilter) {
+  const monthKeys = selectedMonthKeys_(manifest, summaryFilter.month);
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'acknowledgementSummary');
+  const rows = flattenAggregatePayloads_(payloads);
+  return buildCategorySummaryFromAggregateRows_(rows, 'acknowledgement', {
+    unit: summaryFilter.unit,
+    customerStatus: summaryFilter.customerStatus
+  });
+}
+
+function getStatusSummarySegmentData_(manifest, summaryFilter) {
+  const monthKeys = selectedMonthKeys_(manifest, summaryFilter.month);
+  const payloads = readFunctionPayloads_(manifest, monthKeys, 'statusSummary');
+  const rows = flattenAggregatePayloads_(payloads);
+  return buildCategorySummaryFromAggregateRows_(rows, 'customerStatus', {
+    unit: summaryFilter.unit,
+    acknowledgement: summaryFilter.acknowledgement
+  });
+}
+
+function selectedMonthKeys_(manifest, monthFilter) {
+  const result = [];
+  if (!monthFilter || monthFilter === 'ALL') return Object.keys(manifest.monthFiles || {}).sort();
+  if (manifest.monthFiles && manifest.monthFiles[monthFilter]) result.push(monthFilter);
+  return result;
+}
+
+function flattenAggregatePayloads_(payloads) {
+  const rows = [];
+  payloads.forEach(function (payload) {
+    if (payload && Array.isArray(payload.groups)) {
+      payload.groups.forEach(function (group) {
+        rows.push({
+          monthKey: payload.monthKey,
+          unit: group.unit,
+          acknowledgement: group.acknowledgement,
+          customerStatus: group.customerStatus,
+          count: Number(group.count || 0)
+        });
+      });
+    }
+  });
+  return rows;
+}
+
+function buildRollingChartFromAggregateRows_(rows, filters) {
+  const monthKeys = getRollingMonthKeys_();
+  const monthLabels = monthKeys.map(monthLabel_);
+  const active = [];
+  if (filters.unit !== 'ALL') active.push('unit');
+  if (filters.acknowledgement !== 'ALL') active.push('acknowledgement');
+  if (filters.customerStatus !== 'ALL') active.push('customerStatus');
+  const dimensions = active.length === 0
+    ? ['unit']
+    : ['unit', 'acknowledgement', 'customerStatus'].filter(function (field) { return active.indexOf(field) === -1; });
+  const breakdownLabels = { unit: 'Unit Usaha', acknowledgement: 'Pengakuan', customerStatus: 'Status Pelanggan' };
+  const breakdownLabel = dimensions.length
+    ? dimensions.map(function (field) { return breakdownLabels[field]; }).join(' × ')
+    : 'Total Kunjungan';
+  const scopeParts = [];
+  if (filters.unit !== 'ALL') scopeParts.push('Unit: ' + displayUnitName_(filters.unit));
+  if (filters.acknowledgement !== 'ALL') scopeParts.push('Pengakuan: ' + filters.acknowledgement);
+  if (filters.customerStatus !== 'ALL') scopeParts.push('Status: ' + filters.customerStatus);
+  const dataByGroup = {};
+  const monthIndex = {};
+  monthKeys.forEach(function (key, index) { monthIndex[key] = index; });
+
+  rows.forEach(function (row) {
+    const index = monthIndex[row.monthKey];
+    if (index === undefined) return;
+    if (filters.unit !== 'ALL' && !unitsMatch_(row.unit, filters.unit)) return;
+    if (filters.acknowledgement !== 'ALL' && normalizeValue_(row.acknowledgement) !== normalizeValue_(filters.acknowledgement)) return;
+    if (filters.customerStatus !== 'ALL' && normalizeValue_(row.customerStatus) !== normalizeValue_(filters.customerStatus)) return;
+    const label = dimensions.length
+      ? dimensions.map(function (field) {
+          return field === 'unit' ? displayUnitName_(row.unit) : (row[field] || 'Tidak diisi');
+        }).join(' · ')
+      : 'Total';
+    if (!dataByGroup[label]) dataByGroup[label] = monthKeys.map(function () { return 0; });
+    dataByGroup[label][index] += Number(row.count || 0);
+  });
+
+  return {
+    labels: monthLabels,
+    monthKeys: monthKeys,
+    datasets: Object.keys(dataByGroup).sort().map(function (label) { return { label: label, data: dataByGroup[label] }; }),
+    breakdownLabel: breakdownLabel,
+    scopeLabel: scopeParts.length ? scopeParts.join(' · ') : 'Semua unit dan kategori',
+    activeFilters: active
+  };
+}
+
+function buildDualRollingTrendFromAggregateRows_(rows, filters, monthKeys) {
+  const keys = monthKeys || getRollingMonthKeys_();
+  const monthLabels = keys.map(monthLabel_);
+  const monthIndex = {};
+  keys.forEach(function (key, index) { monthIndex[key] = index; });
+  const statusSeries = {};
+  const acknowledgementSeries = {};
+
+  rows.forEach(function (row) {
+    const index = monthIndex[row.monthKey];
+    if (index === undefined) return;
+    if (filters.unit !== 'ALL' && !unitsMatch_(row.unit, filters.unit)) return;
+    const status = canonicalCustomerStatusLabel_(row.customerStatus);
+    const acknowledgement = canonicalAcknowledgementLabel_(row.acknowledgement);
+    if (!statusSeries[status]) statusSeries[status] = keys.map(function () { return 0; });
+    if (!acknowledgementSeries[acknowledgement]) acknowledgementSeries[acknowledgement] = keys.map(function () { return 0; });
+    const count = Number(row.count || 0);
+    statusSeries[status][index] += count;
+    acknowledgementSeries[acknowledgement][index] += count;
+  });
+
+  const scopeParts = [];
+  if (filters.unit !== 'ALL') scopeParts.push('Unit: ' + displayUnitName_(filters.unit));
+  if (filters.month && filters.month !== 'ALL') scopeParts.push('Bulan: ' + monthLabel_(filters.month));
+  return {
+    labels: monthLabels,
+    monthKeys: keys,
+    scopeLabel: scopeParts.length ? scopeParts.join(' · ') : 'Semua unit · Rolling 12 bulan',
+    status: {
+      title: 'Berdasarkan Status Pelanggan',
+      datasets: Object.keys(statusSeries).sort().map(function (label) {
+        return { label: label, data: statusSeries[label] };
+      })
+    },
+    acknowledgement: {
+      title: 'Berdasarkan Pengakuan',
+      datasets: Object.keys(acknowledgementSeries).sort().map(function (label) {
+        return { label: label, data: acknowledgementSeries[label] };
+      })
+    }
+  };
+}
+
+function canonicalAcknowledgementLabel_(value) {
+  const text = cleanText_(value) || 'Tidak diisi';
+  const key = normalizeValue_(text).replace(/[\s_-]+/g, '');
+  if (key === 'mengakui') return 'Mengakui';
+  if (key === 'tidakbertemu' || key === 'tidakberhasilbertemu') return 'Tidak Bertemu';
+  if (key === 'tidakmengakui') return 'Tidak Mengakui';
+  return text;
+}
+
+function canonicalCustomerStatusLabel_(value) {
+  const text = cleanText_(value) || 'Tidak diisi';
+  const key = normalizeValue_(text).replace(/[\s_-]+/g, '');
+  if (key === 'active' || key === 'aktif') return 'Active';
+  if (key === 'baddebt' || key === 'baddebtcustomer') return 'Bad Debt';
+  return text;
+}
+
+function buildVisitMatrixSummaryFromAggregateRows_(rows, filters) {
+  const categories = ['Mengakui', 'Tidak Bertemu', 'Tidak Mengakui'];
+  const byUnit = {};
+  const extraAcknowledgements = {};
+
+  rows.forEach(function (row) {
+    const unit = displayUnitName_(row.unit || 'Unit tidak diisi');
+    const status = canonicalCustomerStatusLabel_(row.customerStatus);
+    const acknowledgement = canonicalAcknowledgementLabel_(row.acknowledgement);
+    const count = Number(row.count || 0);
+    if (categories.indexOf(acknowledgement) === -1) extraAcknowledgements[acknowledgement] = true;
+    if (!byUnit[unit]) byUnit[unit] = { total: 0, statuses: {} };
+    if (!byUnit[unit].statuses[status]) {
+      byUnit[unit].statuses[status] = { total: 0, categories: {} };
+    }
+    const statusRow = byUnit[unit].statuses[status];
+    statusRow.total += count;
+    statusRow.categories[acknowledgement] = (statusRow.categories[acknowledgement] || 0) + count;
+    byUnit[unit].total += count;
+  });
+
+  const allCategories = categories.concat(Object.keys(extraAcknowledgements).sort());
+  const units = Object.keys(byUnit).sort().map(function (unit) {
+    const statusNames = Object.keys(byUnit[unit].statuses).sort();
+    return {
+      unit: unit,
+      total: byUnit[unit].total,
+      statuses: statusNames.map(function (status) {
+        const source = byUnit[unit].statuses[status];
+        const counts = {};
+        allCategories.forEach(function (category) { counts[category] = Number(source.categories[category] || 0); });
+        return { status: status, total: source.total, categories: counts };
+      })
+    };
+  });
+  return { categories: allCategories, units: units };
+}
+
+function buildVisitSummaryCustomerIndex_(records, monthKey) {
+  const customers = {};
+  records.forEach(function (record) {
+    const lookup = customerLookupKeyForRecord_(record);
+    if (!lookup || lookup === 'NAME:') return;
+    const customerKey = normalizeValue_(lookup);
+    const unit = cleanText_(record.unit) || 'Tidak diketahui';
+    const customerStatus = canonicalCustomerStatusLabel_(record.customerStatus);
+    const acknowledgement = canonicalAcknowledgementLabel_(record.acknowledgement);
+    const groupKey = [normalizeValue_(unit), normalizeValue_(customerStatus), normalizeValue_(acknowledgement)].join('\u001f');
+
+    if (!customers[customerKey]) {
+      customers[customerKey] = {
+        customerLookupKey: lookup,
+        customerCode: cleanText_(record.customerCode),
+        customerName: cleanText_(record.customerName) || '(Nama pelanggan tidak tersedia)',
+        latestVisitSort: Number(record.visitDateSort || 0),
+        groups: {}
+      };
+    }
+    const customer = customers[customerKey];
+    const customerSort = Number(record.visitDateSort || 0);
+    if (customerSort >= customer.latestVisitSort) {
+      customer.latestVisitSort = customerSort;
+      if (record.customerCode) customer.customerCode = cleanText_(record.customerCode);
+      if (record.customerName) customer.customerName = cleanText_(record.customerName);
+    }
+    if (!customer.groups[groupKey]) {
+      customer.groups[groupKey] = {
+        unit: unit,
+        customerStatus: customerStatus,
+        acknowledgement: acknowledgement,
+        visitCount: 0,
+        latestVisitDate: cleanText_(record.visitDateText),
+        latestVisitSort: Number(record.visitDateSort || 0)
+      };
+    }
+    const group = customer.groups[groupKey];
+    group.visitCount++;
+    const sortValue = Number(record.visitDateSort || 0);
+    if (sortValue >= group.latestVisitSort) {
+      group.latestVisitSort = sortValue;
+      group.latestVisitDate = cleanText_(record.visitDateText);
+    }
+  });
+
+  const rows = Object.keys(customers).map(function (key) {
+    const customer = customers[key];
+    return {
+      customerLookupKey: customer.customerLookupKey,
+      customerCode: customer.customerCode,
+      customerName: customer.customerName,
+      latestVisitSort: customer.latestVisitSort,
+      groups: Object.keys(customer.groups).map(function (groupKey) { return customer.groups[groupKey]; })
+    };
+  });
+  return {
+    schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+    indexVersion: 1,
+    monthKey: monthKey,
+    customerCount: rows.length,
+    customers: rows
+  };
+}
+
+function getVisitSummaryCustomers_(manifest, filters) {
+  const monthKeys = selectedMonthKeys_(manifest, filters.month);
+  const grouped = {};
+  let matchedVisits = 0;
+
+  monthKeys.forEach(function (monthKey) {
+    const monthInfo = manifest.monthFiles[monthKey];
+    const fileInfo = monthInfo && monthInfo.files ? monthInfo.files.summaryCustomers : null;
+    if (!fileInfo || !fileInfo.fileId) throw new Error('Indeks pelanggan belum tersedia untuk ' + monthKey + '. Tutup popup lalu klik angka kembali.');
+    const payload = readJsonFileById_(fileInfo.fileId, 'visit_summary_customers_' + monthKey + '_' + fileInfo.fileId);
+    (payload.customers || []).forEach(function (customer) {
+      let customerMatch = null;
+      (customer.groups || []).forEach(function (group) {
+        if (filters.unit && !unitsMatch_(group.unit, filters.unit)) return;
+        if (filters.customerStatus && normalizeValue_(canonicalCustomerStatusLabel_(group.customerStatus)) !== normalizeValue_(canonicalCustomerStatusLabel_(filters.customerStatus))) return;
+        if (filters.acknowledgement && normalizeValue_(canonicalAcknowledgementLabel_(group.acknowledgement)) !== normalizeValue_(canonicalAcknowledgementLabel_(filters.acknowledgement))) return;
+        if (!customerMatch) customerMatch = { visitCount: 0, latestVisitDate: '', latestVisitSort: 0 };
+        customerMatch.visitCount += Number(group.visitCount || 0);
+        const sortValue = Number(group.latestVisitSort || 0);
+        if (sortValue >= customerMatch.latestVisitSort) {
+          customerMatch.latestVisitSort = sortValue;
+          customerMatch.latestVisitDate = cleanText_(group.latestVisitDate);
+        }
+      });
+      if (!customerMatch || !customerMatch.visitCount) return;
+
+      const key = normalizeValue_(customer.customerLookupKey || customer.customerCode || customer.customerName);
+      if (!grouped[key]) {
+        grouped[key] = {
+          customerCode: cleanText_(customer.customerCode),
+          customerName: cleanText_(customer.customerName) || '(Nama pelanggan tidak tersedia)',
+          visitCount: 0,
+          latestVisitDate: '',
+          latestVisitSort: 0
+        };
+      }
+      const target = grouped[key];
+      target.visitCount += customerMatch.visitCount;
+      matchedVisits += customerMatch.visitCount;
+      if (customerMatch.latestVisitSort >= target.latestVisitSort) {
+        target.latestVisitSort = customerMatch.latestVisitSort;
+        target.latestVisitDate = customerMatch.latestVisitDate;
+      }
+      if (Number(customer.latestVisitSort || 0) >= target.latestVisitSort) {
+        target.latestVisitSort = Number(customer.latestVisitSort || 0);
+        if (customer.customerCode) target.customerCode = cleanText_(customer.customerCode);
+        if (customer.customerName) target.customerName = cleanText_(customer.customerName);
+      }
+    });
+  });
+
+  const customers = Object.keys(grouped).map(function (key) {
+    const item = grouped[key];
+    return {
+      customerCode: item.customerCode,
+      customerName: item.customerName,
+      visitCount: item.visitCount,
+      latestVisitDate: item.latestVisitDate
+    };
+  }).sort(function (a, b) {
+    return a.customerName.localeCompare(b.customerName, 'id', { sensitivity: 'base' });
+  });
+
+  return {
+    ready: true,
+    month: filters.month,
+    unit: filters.unit,
+    customerStatus: filters.customerStatus,
+    acknowledgement: filters.acknowledgement,
+    totalVisits: matchedVisits,
+    uniqueCustomers: customers.length,
+    customers: customers
+  };
+}
+
+function buildCategorySummaryFromAggregateRows_(rows, categoryField, filters) {
+  const byUnit = {};
+  const categoriesSet = {};
+  rows.forEach(function (row) {
+    if (filters.unit !== 'ALL' && !unitsMatch_(row.unit, filters.unit)) return;
+    if (filters.acknowledgement && filters.acknowledgement !== 'ALL' && normalizeValue_(row.acknowledgement) !== normalizeValue_(filters.acknowledgement)) return;
+    if (filters.customerStatus && filters.customerStatus !== 'ALL' && normalizeValue_(row.customerStatus) !== normalizeValue_(filters.customerStatus)) return;
+    const unit = displayUnitName_(row.unit);
+    const category = row[categoryField] || 'Tidak diisi';
+    const count = Number(row.count || 0);
+    categoriesSet[category] = true;
+    if (!byUnit[unit]) byUnit[unit] = { total: 0, categories: {} };
+    byUnit[unit].total += count;
+    byUnit[unit].categories[category] = (byUnit[unit].categories[category] || 0) + count;
+  });
+  return { categories: Object.keys(categoriesSet).sort(), byUnit: byUnit };
+}
+
+function mergeMapShardPayloads_(payloads) {
+  const groups = {};
+  let totalVisits = 0;
+  payloads.forEach(function (payload) {
+    if (!payload) return;
+    totalVisits += Number(payload.totalVisits || 0);
+    (payload.customers || []).forEach(function (customer) {
+      const key = customer.customerKey || normalizeValue_(customer.customerCode || customer.customerName);
+      if (!key) return;
+      if (!groups[key]) {
+        groups[key] = JSON.parse(JSON.stringify(customer));
+      } else {
+        const target = groups[key];
+        target.visitCount += Number(customer.visitCount || 0);
+        if (Number(customer.latestVisitOrder || 0) > Number(target.latestVisitOrder || 0)) {
+          copyLatestMapFields_(target, customer);
+        }
+        if (customer.coordinates && Number(customer.coordinateOrder || 0) > Number(target.coordinateOrder || 0)) {
+          target.coordinates = customer.coordinates;
+          target.coordinateDate = customer.coordinateDate;
+          target.coordinateOrder = customer.coordinateOrder;
+          target.coordinateSource = customer.coordinateSource;
+        }
+      }
+    });
+  });
+
+  const customers = Object.keys(groups).map(function (key) { return groups[key]; });
+  const markers = customers.filter(function (c) { return !!c.coordinates; }).map(function (c) {
+    return {
+      customerCode: c.customerCode,
+      customerLookupKey: c.customerLookupKey,
+      customerName: c.customerName,
+      unit: displayUnitName_(c.unit),
+      acknowledgement: c.acknowledgement || 'Tidak diisi',
+      customerStatus: c.customerStatus || 'Tidak diisi',
+      visitStatus: c.visitStatus,
+      receivable: c.receivable,
+      address: c.address,
+      district: c.district,
+      city: c.city,
+      province: c.province,
+      latestVisitDate: c.latestVisitDate,
+      visitCount: c.visitCount,
+      lat: c.coordinates.lat,
+      lng: c.coordinates.lng,
+      coordinateDate: c.coordinateDate,
+      coordinateSource: c.coordinateSource
+    };
+  });
+  return {
+    markers: markers,
+    totalVisits: totalVisits,
+    uniqueCustomers: customers.length,
+    customersWithoutGps: customers.filter(function (c) { return !c.coordinates; }).length
+  };
+}
+
+function copyLatestMapFields_(target, source) {
+  [
+    'customerCode', 'customerLookupKey', 'customerName', 'unit', 'acknowledgement',
+    'customerStatus', 'visitStatus', 'receivable', 'address', 'district', 'city',
+    'province', 'latestVisitDate', 'latestVisitOrder'
+  ].forEach(function (field) { target[field] = source[field]; });
+}
+
+/** Lightweight source diagnostic: reads the header area and row counters only. */
+function diagnoseSource() {
+  const context = getSourceContext_();
+  const manifest = readCacheManifest_();
+  return {
+    spreadsheetName: context.spreadsheet.getName(),
+    sheetName: context.sheet.getName(),
+    headerRow: context.headerInfo.rowIndex + 1,
+    recognizedFields: context.headerInfo.fieldColumns,
+    sourceLastRow: context.lastRow,
+    lastProcessedRow: manifest ? manifest.lastProcessedRow : null,
+    cacheInitialized: !!manifest,
+    cacheFileCount: manifest ? Object.keys(manifest.monthFiles || {}).length : 0,
+    cacheRecordCount: manifest ? manifest.totalRecords : 0,
+    nextAction: !manifest ? 'Klik Refresh untuk membuat JSON cache pertama kali.' : 'Klik Refresh untuk mengambil baris baru.'
+  };
+}
+
+/** Detailed JSON cache diagnostic. */
+function diagnoseJsonCache() {
+  const manifest = readCacheManifest_();
+  if (!manifest) return { initialized: false, message: 'Belum ada JSON cache.' };
+  return {
+    initialized: true,
+    folderId: getCacheFolder_().getId(),
+    folderUrl: getCacheFolder_().getUrl(),
+    structure: cacheStructureDescription_(),
+    source: manifest.source,
+    lastProcessedRow: manifest.lastProcessedRow,
+    totalRecords: manifest.totalRecords,
+    lastSyncedAt: manifest.lastSyncedAt,
+    monthFiles: manifest.monthFiles,
+    options: manifest.options
+  };
+}
+
+/** Force a full rebuild. Run from Apps Script editor after editing/deleting old source rows. */
+function rebuildJsonCache() {
+  return syncSourceToJsonCache(true);
+}
+
+// -----------------------------------------------------------------------------
+// Incremental source -> monthly JSON cache
+// -----------------------------------------------------------------------------
+
+/** Public sync function. The script lock prevents two refreshes writing the same shard. */
+function syncSourceToJsonCache(forceFull) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Tunggu proses tersebut selesai lalu coba kembali.');
+  try {
+    return syncSourceToJsonCache_(!!forceFull);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncSourceToJsonCache_(forceFull) {
+  const context = getSourceContext_();
+  const oldManifest = readCacheManifest_();
+  const sourceIdentity = {
+    spreadsheetId: context.spreadsheet.getId(),
+    spreadsheetName: context.spreadsheet.getName(),
+    sheetId: context.sheet.getSheetId(),
+    sheetName: context.sheet.getName()
+  };
+  const headerSignature = buildHeaderSignature_(context.headerInfo, context.headerDisplay);
+
+  let fullBuild = forceFull || !oldManifest;
+  if (oldManifest) {
+    if (oldManifest.source.spreadsheetId !== sourceIdentity.spreadsheetId ||
+        String(oldManifest.source.sheetId) !== String(sourceIdentity.sheetId) ||
+        oldManifest.header.signature !== headerSignature ||
+        Number(oldManifest.normalizationVersion || 0) !== CV_CONFIG.NORMALIZATION_VERSION ||
+        context.lastRow < oldManifest.lastProcessedRow) {
+      fullBuild = true;
+    }
+  }
+
+  const folder = getCacheFolder_();
+  const nowIso = new Date().toISOString();
+  let manifest;
+  let rowsScanned = 0;
+  let recordsRead = 0;
+  let duplicatesSkipped = 0;
+  let updatedMonths = [];
+
+  if (fullBuild) {
+    const startRow = context.headerInfo.rowIndex + 2;
+    let newRecords = [];
+    if (context.lastRow >= startRow) {
+      const rowCount = context.lastRow - startRow + 1;
+      const values = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getValues();
+      const displayValues = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getDisplayValues();
+      rowsScanned = rowCount;
+      newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo);
+    }
+    recordsRead = newRecords.length;
+
+    const grouped = groupRecordsByMonth_(newRecords);
+    const previousFiles = oldManifest ? (oldManifest.monthFiles || {}) : {};
+    const monthFiles = {};
+    Object.keys(grouped).sort().forEach(function (monthKey) {
+      const deduplicated = deduplicateVisits_(grouped[monthKey]);
+      duplicatesSkipped += grouped[monthKey].length - deduplicated.length;
+      const existing = previousFiles[monthKey] || null;
+      const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existing);
+      monthFiles[monthKey] = fileInfo;
+      updatedMonths.push(monthKey);
+    });
+
+    // Remove stale month shards only after the replacement set has been written.
+    Object.keys(previousFiles).forEach(function (monthKey) {
+      if (!monthFiles[monthKey]) {
+        trashMonthCacheInfo_(previousFiles[monthKey]);
+      }
+    });
+
+    const uniqueAll = [];
+    Object.keys(grouped).forEach(function (monthKey) {
+      Array.prototype.push.apply(uniqueAll, deduplicateVisits_(grouped[monthKey]));
+    });
+    manifest = {
+      schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+      normalizationVersion: CV_CONFIG.NORMALIZATION_VERSION,
+      source: sourceIdentity,
+      header: {
+        row: context.headerInfo.rowIndex + 1,
+        signature: headerSignature,
+        fieldColumns: context.headerInfo.fieldColumns
+      },
+      lastProcessedRow: context.lastRow,
+      lastColumn: context.lastColumn,
+      totalRecords: uniqueAll.length,
+      monthFiles: monthFiles,
+      options: buildOptionsFromRecords_(uniqueAll),
+      lastSyncedAt: nowIso,
+      lastSyncMode: 'FULL_BUILD'
+    };
+  } else {
+    manifest = oldManifest;
+    const startRow = Math.max(manifest.lastProcessedRow + 1, context.headerInfo.rowIndex + 2);
+    if (context.lastRow >= startRow) {
+      const rowCount = context.lastRow - startRow + 1;
+      const values = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getValues();
+      const displayValues = context.sheet.getRange(startRow, 1, rowCount, context.lastColumn).getDisplayValues();
+      rowsScanned = rowCount;
+      const newRecords = normalizeSourceRows_(values, displayValues, startRow, context.headerInfo);
+      recordsRead = newRecords.length;
+      const grouped = groupRecordsByMonth_(newRecords);
+
+      // Only these affected monthly JSON files are opened and rewritten.
+      Object.keys(grouped).sort().forEach(function (monthKey) {
+        const existingInfo = manifest.monthFiles[monthKey] || null;
+        const oldRecords = existingInfo ? readSingleMonthCache_(existingInfo) : [];
+        const combined = oldRecords.concat(grouped[monthKey]);
+        const deduplicated = deduplicateVisits_(combined);
+        duplicatesSkipped += combined.length - deduplicated.length;
+        const touchedHistoryHashes = {};
+        const appendedVisitKeys = {};
+        grouped[monthKey].forEach(function (record) {
+          touchedHistoryHashes[customerHistoryHash_(customerLookupKeyForRecord_(record))] = true;
+          appendedVisitKeys[record.visitKey] = true;
+        });
+        // If an appended row reuses an existing visit ID for a different customer,
+        // refresh the old customer's shard too so obsolete history is removed.
+        oldRecords.forEach(function (record) {
+          if (appendedVisitKeys[record.visitKey]) {
+            touchedHistoryHashes[customerHistoryHash_(customerLookupKeyForRecord_(record))] = true;
+          }
+        });
+        const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existingInfo, Object.keys(touchedHistoryHashes));
+        manifest.monthFiles[monthKey] = fileInfo;
+        updatedMonths.push(monthKey);
+      });
+
+      manifest.options = mergeOptions_(manifest.options || {}, newRecords);
+      manifest.totalRecords = Object.keys(manifest.monthFiles).reduce(function (sum, key) {
+        return sum + Number(manifest.monthFiles[key].recordCount || 0);
+      }, 0);
+    }
+
+    // Advance the pointer even when newly appended rows are blank / unusable.
+    manifest.normalizationVersion = CV_CONFIG.NORMALIZATION_VERSION;
+    manifest.lastProcessedRow = context.lastRow;
+    manifest.lastColumn = context.lastColumn;
+    manifest.lastSyncedAt = nowIso;
+    manifest.lastSyncMode = rowsScanned ? 'INCREMENTAL' : 'NO_CHANGE';
+    manifest.source.spreadsheetName = sourceIdentity.spreadsheetName;
+    manifest.source.sheetName = sourceIdentity.sheetName;
+    manifest.header.row = context.headerInfo.rowIndex + 1;
+    manifest.header.fieldColumns = context.headerInfo.fieldColumns;
+  }
+
+  saveCacheManifest_(folder, manifest);
+  return {
+    mode: manifest.lastSyncMode,
+    rowsScanned: rowsScanned,
+    validRecordsRead: recordsRead,
+    duplicateRowsSkipped: duplicatesSkipped,
+    updatedMonths: updatedMonths,
+    monthFilesUpdated: updatedMonths.length,
+    cacheRecordCount: manifest.totalRecords,
+    lastProcessedRow: manifest.lastProcessedRow,
+    lastSyncedAt: manifest.lastSyncedAt,
+    message: fullBuild
+      ? 'Cache JSON dibuat / dibangun ulang.'
+      : (rowsScanned ? 'Baris baru ditambahkan ke JSON bulan terkait.' : 'Tidak ada baris baru. JSON bulanan tidak diubah.')
+  };
+}
+
+/** Open source spreadsheet and read only the header scan area, not the full dataset. */
+function getSourceContext_() {
+  let ss = CV_CONFIG.SOURCE_SPREADSHEET_ID
+    ? SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID)
+    : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('Spreadsheet sumber belum terhubung. Isi SOURCE_SPREADSHEET_ID atau gunakan bound script.');
+
+  const sheet = CV_CONFIG.SOURCE_SHEET_NAME
+    ? ss.getSheetByName(CV_CONFIG.SOURCE_SHEET_NAME)
+    : ss.getSheets()[0];
+  if (!sheet) throw new Error('Tab sumber "' + CV_CONFIG.SOURCE_SHEET_NAME + '" tidak ditemukan.');
+
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  if (!lastRow || !lastColumn) throw new Error('Tab sumber tidak memiliki data.');
+  const scanRows = Math.min(lastRow, CV_CONFIG.HEADER_SCAN_ROWS);
+  const headerGrid = sheet.getRange(1, 1, scanRows, lastColumn).getDisplayValues();
+  const headerInfo = detectHeaderRow_(headerGrid);
+  return {
+    spreadsheet: ss,
+    sheet: sheet,
+    lastRow: lastRow,
+    lastColumn: lastColumn,
+    headerInfo: headerInfo,
+    headerDisplay: headerGrid[headerInfo.rowIndex]
+  };
+}
+
+function detectHeaderRow_(grid) {
+  const scanLimit = Math.min(grid.length, CV_CONFIG.HEADER_SCAN_ROWS);
+  let best = null;
+  for (let r = 0; r < scanLimit; r++) {
+    const map = {};
+    const fieldColumns = {};
+    let recognized = 0;
+    for (let c = 0; c < grid[r].length; c++) {
+      const normalizedHeader = normalizeHeader_(grid[r][c]);
+      if (!normalizedHeader) continue;
+      Object.keys(CV_FIELDS).some(function (field) {
+        const aliases = CV_FIELDS[field].map(normalizeHeader_);
+        if (aliases.indexOf(normalizedHeader) !== -1 && map[field] === undefined) {
+          map[field] = c;
+          fieldColumns[field] = columnLetter_(c + 1);
+          recognized++;
+          return true;
+        }
+        return false;
+      });
+    }
+    const requiredFound = CV_REQUIRED_FIELDS.filter(function (field) {
+      return map[field] !== undefined;
+    }).length;
+    const score = recognized + (requiredFound * 10);
+    if (!best || score > best.score) {
+      best = {
+        rowIndex: r,
+        map: map,
+        fieldColumns: fieldColumns,
+        score: score,
+        requiredFound: requiredFound,
+        recognized: recognized
+      };
+    }
+  }
+  if (!best || best.requiredFound !== CV_REQUIRED_FIELDS.length) {
+    throw new Error('Header tidak ditemukan. Pastikan terdapat header Kode Pelanggan, Nama Pelanggan, dan Tanggal Kunjungan dalam ' + CV_CONFIG.HEADER_SCAN_ROWS + ' baris pertama.');
+  }
+  return best;
+}
+
+function deduplicateVisits_(records) {
+  const keyed = new Map();
+  records.forEach(function (record) {
+    // Explicit visit IDs are unique within their month. Rows without IDs remain separate.
+    keyed.set(record.visitKey, record);
+  });
+  return Array.from(keyed.values()).sort(compareRecordsNewestFirst_);
+}
+
+function normalizeSourceRows_(values, displayValues, startRow, headerInfo) {
+  const records = [];
+  for (let i = 0; i < values.length; i++) {
+    const rawRow = values[i];
+    const displayRow = displayValues[i];
+    if (!rawRow.some(function (v) { return v !== '' && v !== null; })) continue;
+
+    const record = {};
+    Object.keys(CV_FIELDS).forEach(function (field) {
+      const colIndex = headerInfo.map[field];
+      if (colIndex === undefined || colIndex < 0) {
+        record[field] = '';
+        return;
+      }
+      const rawValue = rawRow[colIndex];
+      const displayValue = displayRow[colIndex];
+      if (field === 'visitDate') {
+        record[field] = rawValue || displayValue || '';
+      } else if (field === 'receivable') {
+        // Keep parseable receivables numeric in JSON; this keeps later calculations reliable.
+        record[field] = parseReceivableAmount_(rawValue, displayValue);
+      } else {
+        record[field] = cleanText_(displayValue !== '' ? displayValue : rawValue);
+      }
+    });
+
+    record.customerCode = cleanText_(record.customerCode);
+    record.customerName = cleanText_(record.customerName);
+    if (!record.customerCode && !record.customerName) continue;
+
+    const parsedDate = parseDate_(record.visitDate);
+    record.dateKey = parsedDate ? parsedDate.key : '';
+    record.monthKey = parsedDate ? parsedDate.monthKey : '';
+    record.visitDateText = parsedDate ? parsedDate.display : cleanText_(record.visitDate);
+    record.visitDateSort = parsedDate ? parsedDate.sortValue : 0;
+    record.rowNumber = startRow + i;
+    record.unit = record.unit || 'Tidak diketahui';
+    record.visitId = cleanText_(record.visitId);
+    record.visitKey = record.visitId
+      ? 'ID:' + normalizeValue_(record.visitId)
+      : 'ROW:' + record.rowNumber;
+
+    const tagCoordinates = parseCoordinates_(record.gpsTag);
+    const addressCoordinates = parseCoordinates_(record.gpsAddress);
+    record.coordinates = tagCoordinates || addressCoordinates;
+    record.locationSource = tagCoordinates ? 'Tag GPS' : (addressCoordinates ? 'Alamat GPS' : '');
+    records.push(record);
+  }
+  return records;
+}
+
+function groupRecordsByMonth_(records) {
+  const groups = {};
+  records.forEach(function (record) {
+    const monthKey = record.monthKey || 'UNDATED';
+    if (!groups[monthKey]) groups[monthKey] = [];
+    groups[monthKey].push(record);
+  });
+  return groups;
+}
+
+function buildHeaderSignature_(headerInfo, headerDisplay) {
+  const fields = Object.keys(headerInfo.map).sort().map(function (field) {
+    const index = headerInfo.map[field];
+    return [field, index, normalizeHeader_(headerDisplay[index] || '')];
+  });
+  return JSON.stringify({ row: headerInfo.rowIndex + 1, fields: fields });
+}
+
+// -----------------------------------------------------------------------------
+// Drive JSON cache files and manifest
+// -----------------------------------------------------------------------------
+
+function getCacheFolder_() {
+  if (CV_CONFIG.CACHE_FOLDER_ID) return DriveApp.getFolderById(CV_CONFIG.CACHE_FOLDER_ID);
+  const props = PropertiesService.getScriptProperties();
+  const savedId = props.getProperty('CV_CACHE_FOLDER_ID');
+  if (savedId) {
+    try { return DriveApp.getFolderById(savedId); } catch (ignore) {}
+  }
+  const folder = DriveApp.createFolder(CV_CONFIG.CACHE_FOLDER_NAME);
+  props.setProperty('CV_CACHE_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function getOrCreateChildFolder_(parent, name) {
+  const iterator = parent.getFoldersByName(name);
+  return iterator.hasNext() ? iterator.next() : parent.createFolder(name);
+}
+
+function getFunctionFolder_(rootFolder, functionName) {
+  return getOrCreateChildFolder_(rootFolder, functionName);
+}
+
+function getFunctionMonthFolder_(rootFolder, functionName, monthKey) {
+  const functionFolder = getFunctionFolder_(rootFolder, functionName);
+  if (monthKey === 'UNDATED') return getOrCreateChildFolder_(functionFolder, 'UNDATED');
+  const parts = monthKey.split('-');
+  const yearFolder = getOrCreateChildFolder_(functionFolder, parts[0]);
+  return getOrCreateChildFolder_(yearFolder, parts[1]);
+}
+
+function getSystemFolder_(rootFolder) {
+  return getOrCreateChildFolder_(rootFolder, '_SYSTEM');
+}
+
+function cacheStructureDescription_() {
+  return [
+    '_SYSTEM/manifest.json',
+    'SOURCE_VISITS/YYYY/MM/records.json',
+    'CUSTOMER_MAP/YYYY/MM/map.json',
+    'MONTHLY_VISIT_TREND/YYYY/MM/trend.json',
+    'ACKNOWLEDGEMENT_SUMMARY/YYYY/MM/summary.json',
+    'CUSTOMER_STATUS_SUMMARY/YYYY/MM/summary.json',
+    'CUSTOMER_HISTORY/YYYY/MM/customer_<hash>.json',
+    'VISIT_SUMMARY_CUSTOMERS/YYYY/MM/customers.json'
+  ];
+}
+
+function readCacheManifest_() {
+  const root = getCacheFolder_();
+  const folder = getSystemFolder_(root);
+  const iterator = folder.getFilesByName('manifest.json');
+  if (!iterator.hasNext()) return null;
+  const file = iterator.next();
+  if (file.isTrashed()) return null;
+  const parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+  if (!parsed || parsed.schemaVersion !== CV_CONFIG.CACHE_SCHEMA_VERSION) return null;
+  return parsed;
+}
+
+function saveCacheManifest_(rootFolder, manifest) {
+  const folder = getSystemFolder_(rootFolder);
+  const iterator = folder.getFilesByName('manifest.json');
+  const content = JSON.stringify(manifest);
+  let file;
+  if (iterator.hasNext()) {
+    file = iterator.next();
+    file.setContent(content);
+  } else {
+    file = folder.createFile('manifest.json', content, MimeType.PLAIN_TEXT);
+  }
+  PropertiesService.getScriptProperties().setProperty('CV_MANIFEST_FILE_ID', file.getId());
+}
+
+function writeFunctionJson_(rootFolder, functionName, monthKey, fileName, payload, existingFileId) {
+  const folder = getFunctionMonthFolder_(rootFolder, functionName, monthKey);
+  let file = null;
+  if (existingFileId) {
+    try { file = DriveApp.getFileById(existingFileId); } catch (ignore) {}
+  }
+  const content = JSON.stringify(payload);
+  if (file && !file.isTrashed()) {
+    file.setContent(content);
+  } else {
+    file = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
+  }
+  return { fileId: file.getId(), fileName: fileName, folderId: folder.getId() };
+}
+
+function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHistoryHashes) {
+  const nowIso = new Date().toISOString();
+  const oldInfo = existingInfo || {};
+  const oldFiles = oldInfo.files || {};
+  const sourcePayload = {
+    schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+    monthKey: monthKey,
+    updatedAt: nowIso,
+    recordCount: records.length,
+    records: records
+  };
+  const mapPayload = {
+    schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+    monthKey: monthKey,
+    updatedAt: nowIso,
+    totalVisits: records.length,
+    customers: buildCustomerMapGroups_(records)
+  };
+  const aggregateGroups = buildMonthlyAggregateGroups_(records);
+  const aggregatePayload = {
+    schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+    monthKey: monthKey,
+    updatedAt: nowIso,
+    recordCount: records.length,
+    groups: aggregateGroups
+  };
+  const customerLookupPayload = buildVisitSummaryCustomerIndex_(records, monthKey);
+
+  const files = {
+    visits: writeFunctionJson_(rootFolder, 'SOURCE_VISITS', monthKey, 'records.json', sourcePayload, oldFiles.visits && oldFiles.visits.fileId),
+    map: writeFunctionJson_(rootFolder, 'CUSTOMER_MAP', monthKey, 'map.json', mapPayload, oldFiles.map && oldFiles.map.fileId),
+    trend: writeFunctionJson_(rootFolder, 'MONTHLY_VISIT_TREND', monthKey, 'trend.json', aggregatePayload, oldFiles.trend && oldFiles.trend.fileId),
+    acknowledgementSummary: writeFunctionJson_(rootFolder, 'ACKNOWLEDGEMENT_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.acknowledgementSummary && oldFiles.acknowledgementSummary.fileId),
+    statusSummary: writeFunctionJson_(rootFolder, 'CUSTOMER_STATUS_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.statusSummary && oldFiles.statusSummary.fileId),
+    summaryCustomers: writeFunctionJson_(rootFolder, 'VISIT_SUMMARY_CUSTOMERS', monthKey, 'customers.json', customerLookupPayload, oldFiles.summaryCustomers && oldFiles.summaryCustomers.fileId)
+  };
+
+  const customerRecords = groupRecordsByCustomerHash_(records);
+  const oldHistoryFiles = oldInfo.historyFiles || {};
+  const historyFiles = {};
+  // Preserve unaffected customer/month files and rewrite only touched customers
+  // during an incremental sync. A full build (no touched list) rebuilds all shards.
+  Object.keys(oldHistoryFiles).forEach(function (hash) {
+    if (customerRecords[hash]) historyFiles[hash] = oldHistoryFiles[hash];
+    else {
+      try { DriveApp.getFileById(oldHistoryFiles[hash].fileId).setTrashed(true); } catch (ignore) {}
+    }
+  });
+  const hashesToWrite = touchedHistoryHashes ? touchedHistoryHashes : Object.keys(customerRecords);
+  hashesToWrite.forEach(function (hash) {
+    if (!customerRecords[hash]) return;
+    const oldHistory = oldHistoryFiles[hash];
+    const filename = 'customer_' + hash + '.json';
+    const payload = {
+      schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+      monthKey: monthKey,
+      customerHash: hash,
+      updatedAt: nowIso,
+      recordCount: customerRecords[hash].length,
+      records: customerRecords[hash]
+    };
+    historyFiles[hash] = writeFunctionJson_(
+      rootFolder, 'CUSTOMER_HISTORY', monthKey, filename, payload,
+      oldHistory && oldHistory.fileId
+    );
+  });
+
+  return {
+    recordCount: records.length,
+    updatedAt: nowIso,
+    lastSourceRow: records.reduce(function (max, record) { return Math.max(max, Number(record.rowNumber || 0)); }, 0),
+    files: files,
+    historyFiles: historyFiles
+  };
+}
+
+function buildCustomerMapGroups_(records) {
+  const groups = {};
+  records.forEach(function (record) {
+    const key = normalizeValue_(record.customerCode || record.customerName);
+    if (!key) return;
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(record);
+  });
+
+  return Object.keys(groups).map(function (key) {
+    const visits = groups[key].sort(compareRecordsNewestFirst_);
+    const latest = visits[0];
+    const latestGps = visits.find(function (record) { return !!record.coordinates; }) || null;
+    const latestOrder = recordOrderValue_(latest);
+    const coordinateOrder = latestGps ? recordOrderValue_(latestGps) : 0;
+    return {
+      customerKey: key,
+      customerCode: latest.customerCode,
+      customerLookupKey: latest.customerCode || ('NAME:' + normalizeValue_(latest.customerName)),
+      customerName: latest.customerName,
+      unit: latest.unit,
+      acknowledgement: latest.acknowledgement || 'Tidak diisi',
+      customerStatus: latest.customerStatus || 'Tidak diisi',
+      visitStatus: latest.visitStatus,
+      receivable: latest.receivable,
+      address: latest.address || latest.gpsAddress,
+      district: latest.district,
+      city: latest.city,
+      province: latest.province,
+      latestVisitDate: latest.visitDateText,
+      latestVisitOrder: latestOrder,
+      visitCount: visits.length,
+      coordinates: latestGps ? latestGps.coordinates : null,
+      coordinateDate: latestGps ? latestGps.visitDateText : '',
+      coordinateOrder: coordinateOrder,
+      coordinateSource: latestGps ? latestGps.locationSource : ''
+    };
+  });
+}
+
+function recordOrderValue_(record) {
+  return Number(record.visitDateSort || 0) * 1000000 + Number(record.rowNumber || 0);
+}
+
+function buildMonthlyAggregateGroups_(records) {
+  const groups = {};
+  records.forEach(function (record) {
+    const unit = cleanText_(record.unit) || 'Tidak diketahui';
+    const acknowledgement = cleanText_(record.acknowledgement) || 'Tidak diisi';
+    const customerStatus = cleanText_(record.customerStatus) || 'Tidak diisi';
+    const key = [unit, acknowledgement, customerStatus].join('\u001f');
+    if (!groups[key]) groups[key] = { unit: unit, acknowledgement: acknowledgement, customerStatus: customerStatus, count: 0 };
+    groups[key].count++;
+  });
+  return Object.keys(groups).map(function (key) { return groups[key]; });
+}
+
+function customerLookupKeyForRecord_(record) {
+  return record.customerCode
+    ? cleanText_(record.customerCode)
+    : 'NAME:' + normalizeValue_(record.customerName);
+}
+
+function groupRecordsByCustomerHash_(records) {
+  const groups = {};
+  records.forEach(function (record) {
+    const lookupKey = customerLookupKeyForRecord_(record);
+    if (!lookupKey || lookupKey === 'NAME:') return;
+    const hash = customerHistoryHash_(lookupKey);
+    if (!groups[hash]) groups[hash] = [];
+    groups[hash].push(record);
+  });
+  Object.keys(groups).forEach(function (hash) { groups[hash].sort(compareRecordsNewestFirst_); });
+  return groups;
+}
+
+function customerHistoryHash_(lookupKey) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(lookupKey), Utilities.Charset.UTF_8);
+  return bytes.map(function (b) {
+    const value = b < 0 ? b + 256 : b;
+    return ('0' + value.toString(16)).slice(-2);
+  }).join('');
+}
+
+function readJsonFileById_(fileId, cacheDiscriminator) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'cv_json_' + String(cacheDiscriminator || fileId).replace(/[^a-zA-Z0-9_]/g, '_').substring(0, 200);
+  let content = cache.get(cacheKey);
+  if (!content) {
+    const file = DriveApp.getFileById(fileId);
+    if (file.isTrashed()) throw new Error('JSON cache tidak ditemukan: ' + fileId);
+    content = file.getBlob().getDataAsString('UTF-8');
+    if (content.length < 90000) {
+      try { cache.put(cacheKey, content, 300); } catch (ignore) {}
+    }
+  }
+  return JSON.parse(content);
+}
+
+function readFunctionPayloads_(manifest, monthKeys, functionKey) {
+  const result = [];
+  Array.from(new Set(monthKeys || [])).forEach(function (monthKey) {
+    const monthInfo = manifest.monthFiles && manifest.monthFiles[monthKey];
+    const fileInfo = monthInfo && monthInfo.files ? monthInfo.files[functionKey] : null;
+    if (!fileInfo || !fileInfo.fileId) return;
+    const payload = readJsonFileById_(fileInfo.fileId, functionKey + '_' + monthKey + '_' + monthInfo.updatedAt);
+    result.push(payload);
+  });
+  return result;
+}
+
+function readSingleMonthCache_(monthInfo) {
+  const info = typeof monthInfo === 'string' ? { fileId: monthInfo } : monthInfo;
+  const fileId = info.files && info.files.visits ? info.files.visits.fileId : info.fileId;
+  if (!fileId) return [];
+  const payload = readJsonFileById_(fileId, 'source_visits_' + (info.updatedAt || fileId));
+  return Array.isArray(payload) ? payload : (payload.records || []);
+}
+
+function readCacheMonthRecords_(manifest, monthKeys) {
+  const result = [];
+  Array.from(new Set(monthKeys || [])).forEach(function (monthKey) {
+    const info = (manifest.monthFiles || {})[monthKey];
+    if (!info) return;
+    Array.prototype.push.apply(result, readSingleMonthCache_(info));
+  });
+  return result;
+}
+
+function trashMonthCacheInfo_(monthInfo) {
+  if (!monthInfo) return;
+  const ids = [];
+  Object.keys(monthInfo.files || {}).forEach(function (key) {
+    if (monthInfo.files[key] && monthInfo.files[key].fileId) ids.push(monthInfo.files[key].fileId);
+  });
+  Object.keys(monthInfo.historyFiles || {}).forEach(function (key) {
+    if (monthInfo.historyFiles[key] && monthInfo.historyFiles[key].fileId) ids.push(monthInfo.historyFiles[key].fileId);
+  });
+  ids.forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (ignore) {} });
+}
+
+function buildOptionsFromRecords_(records) {
+  return {
+    units: uniqueSorted_(records.map(function (r) { return r.unit; })),
+    acknowledgements: uniqueSorted_(records.map(function (r) { return r.acknowledgement; })),
+    customerStatuses: uniqueSorted_(records.map(function (r) { return r.customerStatus; }))
+  };
+}
+
+function mergeOptions_(oldOptions, newRecords) {
+  const add = buildOptionsFromRecords_(newRecords);
+  return {
+    units: uniqueSorted_((oldOptions.units || []).concat(add.units)),
+    acknowledgements: uniqueSorted_((oldOptions.acknowledgements || []).concat(add.acknowledgements)),
+    customerStatuses: uniqueSorted_((oldOptions.customerStatuses || []).concat(add.customerStatuses))
+  };
+}
+
+function buildFilterOptionsFromManifest_(manifest) {
+  const months = Object.keys(manifest.monthFiles || {})
+    .filter(function (key) { return key !== 'UNDATED'; })
+    .sort().reverse().slice(0, 60).map(function (key) {
+      return { value: key, label: monthLabel_(key) };
+    });
+  const options = manifest.options || {};
+  return {
+    units: uniqueSorted_((options.units || []).map(function (unit) { return displayUnitName_(unit); })),
+    acknowledgements: options.acknowledgements || [],
+    customerStatuses: options.customerStatuses || [],
+    months: months
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Independent section filters, aggregation, chart and markers
+// -----------------------------------------------------------------------------
+
+function normalizeSegmentFilters_(filters) {
+  const map = filters.map || {};
+  const chart = filters.chart || {};
+  const visitSummary = filters.visitSummary || {};
+  const validColorModes = ['unit', 'acknowledgement', 'customerStatus'];
+  const colorBy = cleanText_(map.colorBy) || 'unit';
+
+  return {
+    map: {
+      month: cleanText_(map.month) || 'ALL',
+      colorBy: validColorModes.indexOf(colorBy) >= 0 ? colorBy : 'unit'
+    },
+    chart: {
+      month: cleanText_(chart.month) || 'ALL',
+      unit: cleanText_(chart.unit) || 'ALL'
+    },
+    visitSummary: {
+      month: cleanText_(visitSummary.month) || 'ALL'
+    },
+    acknowledgementSummary: {
+      month: cleanText_((filters.acknowledgementSummary || {}).month) || 'ALL',
+      unit: cleanText_((filters.acknowledgementSummary || {}).unit) || 'ALL',
+      customerStatus: cleanText_((filters.acknowledgementSummary || {}).customerStatus) || 'ALL'
+    },
+    statusSummary: {
+      month: cleanText_((filters.statusSummary || {}).month) || 'ALL',
+      unit: cleanText_((filters.statusSummary || {}).unit) || 'ALL',
+      acknowledgement: cleanText_((filters.statusSummary || {}).acknowledgement) || 'ALL'
+    }
+  };
+}
+
+function addMonthKeysForFilter_(target, manifest, monthFilter) {
+  if (monthFilter === 'ALL') {
+    Object.keys(manifest.monthFiles || {}).forEach(function (key) { target[key] = true; });
+    return;
+  }
+  if (manifest.monthFiles && manifest.monthFiles[monthFilter]) target[monthFilter] = true;
+}
+
+function filterByMonth_(records, monthFilter) {
+  if (!monthFilter || monthFilter === 'ALL') return records;
+  return records.filter(function (r) { return r.monthKey === monthFilter; });
+}
+
+/**
+ * Presentation aliases for business-unit codes.
+ * Raw source values remain unchanged in monthly JSON files; only API output and
+ * displayed labels use these names. This avoids a cache rebuild.
+ */
+function displayUnitName_(value) {
+  const raw = cleanText_(value);
+  const key = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (key === 'FBLJ' || key === 'FEEDMILLBALARAJA' || key.indexOf('FBLJ') >= 0 || key.indexOf('FEEDMILLBALARAJA') >= 0) {
+    return 'Feedmill Balaraja';
+  }
+  if (key === 'FSDA' || key === 'FEEDMILLSIDOARJO' || key.indexOf('FSDA') >= 0 || key.indexOf('FEEDMILLSIDOARJO') >= 0) {
+    return 'Feedmill Sidoarjo';
+  }
+  return raw || 'Tidak diketahui';
+}
+
+function unitsMatch_(left, right) {
+  return normalizeValue_(displayUnitName_(left)) === normalizeValue_(displayUnitName_(right));
+}
+
+function applyDimensionFilters_(records, filters) {
+  filters = filters || {};
+  return records.filter(function (r) {
+    if (filters.unit && filters.unit !== 'ALL' && !unitsMatch_(r.unit, filters.unit)) return false;
+    if (filters.acknowledgement && filters.acknowledgement !== 'ALL' && normalizeValue_(r.acknowledgement) !== normalizeValue_(filters.acknowledgement)) return false;
+    if (filters.customerStatus && filters.customerStatus !== 'ALL' && normalizeValue_(r.customerStatus) !== normalizeValue_(filters.customerStatus)) return false;
+    return true;
+  });
+}
+
+function buildCustomerMarkers_(records) {
+  const groups = new Map();
+  records.forEach(function (r) {
+    const key = normalizeValue_(r.customerCode || r.customerName);
+    if (!key) return;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(r);
+  });
+
+  const markers = [];
+  let withoutGps = 0;
+  groups.forEach(function (visits) {
+    visits.sort(compareRecordsNewestFirst_);
+    const latest = visits[0];
+    const latestCoordinateRecord = visits.find(function (r) { return !!r.coordinates; });
+    if (!latestCoordinateRecord) {
+      withoutGps++;
+      return;
+    }
+    markers.push({
+      customerCode: latest.customerCode,
+      customerLookupKey: latest.customerCode || ('NAME:' + normalizeValue_(latest.customerName)),
+      customerName: latest.customerName,
+      unit: displayUnitName_(latest.unit),
+      acknowledgement: latest.acknowledgement || 'Tidak diisi',
+      customerStatus: latest.customerStatus || 'Tidak diisi',
+      visitStatus: latest.visitStatus,
+      receivable: latest.receivable,
+      address: latest.address || latest.gpsAddress,
+      district: latest.district,
+      city: latest.city,
+      province: latest.province,
+      latestVisitDate: latest.visitDateText,
+      visitCount: visits.length,
+      lat: latestCoordinateRecord.coordinates.lat,
+      lng: latestCoordinateRecord.coordinates.lng,
+      coordinateDate: latestCoordinateRecord.visitDateText,
+      coordinateSource: latestCoordinateRecord.locationSource
+    });
+  });
+
+  return { markers: markers, withoutGps: withoutGps, totalCustomers: groups.size };
+}
+
+/**
+ * Trend rules:
+ * - No filters: series split by Unit Usaha (e.g. F.SDA / F.BLJ).
+ * - One dimension filtered: series split by the other two dimensions.
+ * - Two dimensions filtered: series split by the remaining dimension.
+ * - All three filtered: one total series.
+ */
+function buildRollingChart_(records, filters) {
+  const monthKeys = getRollingMonthKeys_();
+  const monthLabels = monthKeys.map(function (key) { return monthLabel_(key); });
+  const active = [];
+  if (filters.unit !== 'ALL') active.push('unit');
+  if (filters.acknowledgement !== 'ALL') active.push('acknowledgement');
+  if (filters.customerStatus !== 'ALL') active.push('customerStatus');
+
+  let dimensions;
+  if (active.length === 0) dimensions = ['unit'];
+  else dimensions = ['unit', 'acknowledgement', 'customerStatus'].filter(function (field) {
+    return active.indexOf(field) === -1;
+  });
+
+  const breakdownLabels = {
+    unit: 'Unit Usaha',
+    acknowledgement: 'Pengakuan',
+    customerStatus: 'Status Pelanggan'
+  };
+  const breakdownLabel = dimensions.length
+    ? dimensions.map(function (field) { return breakdownLabels[field]; }).join(' × ')
+    : 'Total Kunjungan';
+  const scopeParts = [];
+  if (filters.unit !== 'ALL') scopeParts.push('Unit: ' + displayUnitName_(filters.unit));
+  if (filters.acknowledgement !== 'ALL') scopeParts.push('Pengakuan: ' + filters.acknowledgement);
+  if (filters.customerStatus !== 'ALL') scopeParts.push('Status: ' + filters.customerStatus);
+  const scopeLabel = scopeParts.length ? scopeParts.join(' · ') : 'Semua unit dan kategori';
+
+  const dataByGroup = {};
+  const monthIndex = {};
+  monthKeys.forEach(function (key, index) { monthIndex[key] = index; });
+
+  records.forEach(function (r) {
+    const index = monthIndex[r.monthKey];
+    if (index === undefined) return;
+    const groupLabel = dimensions.length
+      ? dimensions.map(function (field) { return field === 'unit' ? displayUnitName_(r.unit) : (r[field] || 'Tidak diisi'); }).join(' · ')
+      : 'Total';
+    if (!dataByGroup[groupLabel]) dataByGroup[groupLabel] = monthKeys.map(function () { return 0; });
+    dataByGroup[groupLabel][index]++;
+  });
+
+  const datasets = Object.keys(dataByGroup).sort().map(function (label) {
+    return { label: label, data: dataByGroup[label] };
+  });
+
+  return {
+    labels: monthLabels,
+    monthKeys: monthKeys,
+    datasets: datasets,
+    breakdownLabel: breakdownLabel,
+    scopeLabel: scopeLabel,
+    activeFilters: active
+  };
+}
+
+function getRollingMonthKeys_() {
+  const currentKey = Utilities.formatDate(new Date(), CV_CONFIG.TIME_ZONE, 'yyyy-MM');
+  const parts = currentKey.split('-');
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const keys = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(year, month - 1 - i, 1);
+    keys.push(Utilities.formatDate(d, CV_CONFIG.TIME_ZONE, 'yyyy-MM'));
+  }
+  return keys;
+}
+
+function buildCategorySummary_(records, field) {
+  const byUnit = {};
+  const categories = uniqueSorted_(records.map(function (r) { return r[field] || 'Tidak diisi'; }));
+  records.forEach(function (r) {
+    const unit = displayUnitName_(r.unit);
+    const category = r[field] || 'Tidak diisi';
+    if (!byUnit[unit]) byUnit[unit] = { total: 0, categories: {} };
+    byUnit[unit].total++;
+    byUnit[unit].categories[category] = (byUnit[unit].categories[category] || 0) + 1;
+  });
+  return { categories: categories, byUnit: byUnit };
+}
+
+// -----------------------------------------------------------------------------
+// Customer history serialization
+// -----------------------------------------------------------------------------
+
+function toHistoryItem_(r) {
+  return {
+    sequenceNo: r.sequenceNo,
+    visitId: r.visitId,
+    planId: r.planId,
+    visitDate: r.visitDateText,
+    unit: displayUnitName_(r.unit),
+    receivable: r.receivable,
+    customerStatus: r.customerStatus,
+    acknowledgement: r.acknowledgement,
+    reason: r.reason,
+    responsiblePosition: r.responsiblePosition,
+    visitStatus: r.visitStatus,
+    createdBy: r.createdBy,
+    address: r.address,
+    gpsTag: r.gpsTag,
+    gpsAddress: r.gpsAddress,
+    district: r.district,
+    city: r.city,
+    province: r.province,
+    postalCode: r.postalCode,
+    notes: r.notes,
+    lat: r.coordinates ? r.coordinates.lat : null,
+    lng: r.coordinates ? r.coordinates.lng : null,
+    rowNumber: r.rowNumber
+  };
+}
+
+// -----------------------------------------------------------------------------
+// Utility functions
+// -----------------------------------------------------------------------------
+
+function parseCoordinates_(input) {
+  const text = cleanText_(input);
+  if (!text) return null;
+
+  const candidates = [];
+  const patterns = [
+    /@\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/i,
+    /!3d\s*(-?\d{1,2}(?:\.\d+)?)!4d\s*(-?\d{1,3}(?:\.\d+)?)/i,
+    /(?:lat|latitude)\s*[:=]?\s*(-?\d{1,2}(?:\.\d+)?).*?(?:lng|lon|longitude)\s*[:=]?\s*(-?\d{1,3}(?:\.\d+)?)/i,
+    /(-?\d{1,2}(?:\.\d+)?)\s*[,;]\s*(-?\d{1,3}(?:\.\d+)?)/
+  ];
+  patterns.forEach(function (pattern) {
+    const m = text.match(pattern);
+    if (m) candidates.push([Number(m[1]), Number(m[2])]);
+  });
+
+  // Indonesian decimal-comma coordinate format: -6,12345;106,12345
+  const decimalComma = text.match(/(-?\d{1,2},\d+)\s*;\s*(-?\d{1,3},\d+)/);
+  if (decimalComma) {
+    candidates.push([Number(decimalComma[1].replace(',', '.')), Number(decimalComma[2].replace(',', '.'))]);
+  }
+
+  // Space-delimited coordinate pair, e.g. "-6.2000 106.8166".
+  const spacePair = text.match(/(?:^|\s)(-?\d{1,2}\.\d+)\s+(-?\d{1,3}\.\d+)(?:\s|$)/);
+  if (spacePair) candidates.push([Number(spacePair[1]), Number(spacePair[2])]);
+
+  for (let i = 0; i < candidates.length; i++) {
+    const lat = candidates[i][0];
+    const lng = candidates[i][1];
+    if (!isFinite(lat) || !isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+
+    // The supplied sample -0.001203, -0.000156 is a likely placeholder near Null Island.
+    // Keep the visit record, but do not use near-(0,0) coordinates as a map marker.
+    const tolerance = Number(CV_CONFIG.GPS_NULL_ISLAND_TOLERANCE_DEGREES || 0);
+    if (tolerance > 0 && Math.abs(lat) <= tolerance && Math.abs(lng) <= tolerance) continue;
+
+    return { lat: lat, lng: lng };
+  }
+  return null;
+}
+
+/** Parse numeric or localized currency-like values to a number for JSON storage. */
+function parseReceivableAmount_(rawValue, displayValue) {
+  if (typeof rawValue === 'number' && isFinite(rawValue)) return rawValue;
+  const source = cleanText_(displayValue !== '' && displayValue !== null && displayValue !== undefined ? displayValue : rawValue);
+  if (!source) return '';
+
+  let text = source.replace(/\u00a0/g, ' ').trim();
+  const negativeByParentheses = /^\(.*\)$/.test(text);
+  text = text.replace(/[()]/g, '').replace(/[^0-9,\.\-]/g, '');
+  if (!text || !/\d/.test(text)) return source;
+
+  const lastComma = text.lastIndexOf(',');
+  const lastDot = text.lastIndexOf('.');
+  if (lastComma >= 0 && lastDot >= 0) {
+    // The last punctuation is the decimal separator; the other is a thousands separator.
+    if (lastComma > lastDot) text = text.replace(/\./g, '').replace(',', '.');
+    else text = text.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    if (/^-?\d{1,3}(,\d{3})+$/.test(text)) text = text.replace(/,/g, '');
+    else text = text.replace(',', '.');
+  } else if (lastDot >= 0) {
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(text)) text = text.replace(/\./g, '');
+  }
+
+  const amount = Number(text);
+  if (!isFinite(amount)) return source;
+  return negativeByParentheses ? -Math.abs(amount) : amount;
+}
+
+function parseDate_(value) {
+  if (value === null || value === undefined || value === '') return null;
+  let date = null;
+
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    date = value;
+  } else if (typeof value === 'number' && isFinite(value)) {
+    // Google Sheets serial date number.
+    date = new Date(Date.UTC(1899, 11, 30) + Math.round(value * 86400000));
+  } else {
+    const text = cleanText_(value);
+    let m = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (m) {
+      date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    } else {
+      m = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (m) date = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      else {
+        const guess = new Date(text);
+        if (!isNaN(guess.getTime())) date = guess;
+      }
+    }
+  }
+
+  if (!date || isNaN(date.getTime())) return null;
+  const key = Utilities.formatDate(date, CV_CONFIG.TIME_ZONE, 'yyyy-MM-dd');
+  return {
+    key: key,
+    monthKey: key.substring(0, 7),
+    display: Utilities.formatDate(date, CV_CONFIG.TIME_ZONE, 'dd MMM yyyy'),
+    sortValue: Number(key.replace(/-/g, ''))
+  };
+}
+
+function compareRecordsNewestFirst_(a, b) {
+  if (a.visitDateSort !== b.visitDateSort) return b.visitDateSort - a.visitDateSort;
+  return b.rowNumber - a.rowNumber;
+}
+
+function normalizeHeader_(value) {
+  return cleanText_(value).toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function normalizeValue_(value) {
+  return cleanText_(value).toLowerCase().replace(/\s+/g, ' ');
+}
+
+function cleanText_(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/\u00a0/g, ' ').trim();
+}
+
+function uniqueSorted_(values) {
+  const map = {};
+  values.forEach(function (value) {
+    const text = cleanText_(value);
+    if (text) map[text] = true;
+  });
+  return Object.keys(map).sort(function (a, b) { return a.localeCompare(b, 'id'); });
+}
+
+function monthLabel_(monthKey) {
+  const parts = monthKey.split('-');
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  return names[Number(parts[1]) - 1] + ' ' + parts[0];
+}
+
+function columnLetter_(column) {
+  let temp = column;
+  let letter = '';
+  while (temp > 0) {
+    const rem = (temp - 1) % 26;
+    letter = String.fromCharCode(65 + rem) + letter;
+    temp = Math.floor((temp - rem) / 26);
+  }
+  return letter;
+}
