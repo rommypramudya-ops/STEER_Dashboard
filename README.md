@@ -5,6 +5,7 @@ Customer Visit Dashboard built with Google Apps Script, Google Sheets, Google Dr
 ## Project files
 
 - `Code.gs` — Apps Script backend, dynamic header mapping, incremental monthly JSON sync, segment APIs and customer lookup.
+- `CustomerGeocoder.gs` — isolated batch geocoder for the customer directory, with Maps geocoding, address-aware cache, retry and optional time trigger.
 - `Index.html` — Dashboard UI, independent filters, customer map, dual monthly trends, visit matrix and customer-history popup.
 - `appsscript.json` — Apps Script V8 manifest.
 - `CHANGELOG.txt` — Feature and maintenance history.
@@ -57,6 +58,18 @@ In a Codespace terminal:
    - `gh secret set CLASP_JSON < /path/to/cloned/project/.clasp.json`
 
 Never paste the contents of `.clasprc.json` into an issue, pull request, commit, or chat.
+
+## Customer directory geocoding
+
+The spreadsheet menu **Customer Geocoder** operates on the `List All Customers Handled by Unit` sheet.
+
+1. Run **Setup geocoder** once to ensure `LATITUDE` and `LONGITUDE` follow `PROVINSI`, and create the private geocoding cache sheet.
+2. Use **Test address samples** to inspect the address + area + province query before calling Google Maps.
+3. Run **Process next batch (20)** to geocode up to 20 eligible rows.
+4. Use **Retry NOT_FOUND / ERROR** only when failed addresses have been corrected or should be retried.
+5. **Start auto batch** is optional; it runs batches every 10 minutes and removes its trigger when no eligible rows remain. It is not enabled by setup.
+
+Existing manually populated coordinates are preserved. Rows successfully geocoded by this module are reprocessed if their address, area, or province query changes. Successful and not-found lookups are cached in a dedicated `_CG_GEOCODE_CACHE` sheet. This feature uses the built-in Apps Script Maps service and may be subject to Google Maps geocoding quotas. It does not run during dashboard refresh.
 
 ## Deployment policy
 
