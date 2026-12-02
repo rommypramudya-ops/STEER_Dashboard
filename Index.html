@@ -616,15 +616,16 @@
       visible.forEach(function (m) {
         if (typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
         const category = markerCategory(m, colorBy);
-        const color = categoryColors[category] || BRAND.blue;
+        const color = m.isVisitedInFilter === false ? '#8A94A6' : (categoryColors[category] || BRAND.blue);
         const icon = L.divIcon({
           className: 'customer-marker-icon',
-          html: '<span class="map-dot" style="background:' + color + '"></span>',
+          html: '<span class="map-dot' + (m.isVisitedInFilter === false ? ' unvisited' : '') + '" style="background:' + color + '"></span>',
           iconSize: [15, 15],
           iconAnchor: [7, 7]
         });
         const marker = L.marker([m.lat, m.lng], { icon: icon, title: m.customerName || m.customerCode });
-        marker.bindTooltip(escapeHtml(m.customerName || m.customerCode), { direction: 'top', offset: [0, -7] });
+        const tooltipText = (m.customerName || m.customerCode) + (m.isVisitedInFilter === false ? ' · Belum dikunjungi pada periode ini' : (m.visitCount ? ' · ' + m.visitCount + ' kunjungan' : ''));
+        marker.bindTooltip(escapeHtml(tooltipText), { direction: 'top', offset: [0, -7] });
         marker.on('click', function () { loadCustomerHistory(m.customerLookupKey || m.customerCode); });
         markerLayer.addLayer(marker);
         bounds.push([m.lat, m.lng]);
@@ -632,12 +633,14 @@
 
       renderLegend(categoryValues, categoryColors);
       const mapMonthLabel = document.getElementById('mapMonthFilter').value === 'ALL' ? 'Semua riwayat' : (document.getElementById('mapMonthFilter').selectedOptions[0]?.textContent || '');
-      document.getElementById('mapSubtitle').textContent = visible.length + ' pelanggan dengan GPS valid · ' + mapMonthLabel;
+      const visitedOnMap = visible.filter(function (m) { return m.isVisitedInFilter !== false; }).length;
+      const unvisitedOnMap = visible.length - visitedOnMap;
+      document.getElementById('mapSubtitle').textContent = visible.length + ' customer master ber-GPS · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi · ' + mapMonthLabel;
       const warning = document.getElementById('gpsWarning');
       const mapData = latestDashboardData ? (latestDashboardData.map || latestDashboardData.kpi || {}) : {};
       const noGps = mapData.customersWithoutGps || 0;
       warning.style.display = noGps > 0 ? 'block' : 'none';
-      warning.textContent = noGps > 0 ? noGps + ' pelanggan pada cakupan filter tidak memiliki koordinat GPS valid. Mereka tetap dihitung pada KPI dan summary.' : '';
+      warning.textContent = noGps > 0 ? noGps + ' customer master belum memiliki koordinat GPS valid. Mereka tetap masuk coverage, tetapi belum dapat ditampilkan sebagai marker.' : '';
 
       if (bounds.length === 1) map.setView(bounds[0], 13);
       else if (bounds.length > 1) map.fitBounds(bounds, { padding: [25, 25], maxZoom: 13 });
