@@ -1186,7 +1186,7 @@ function syncSourceToJsonCache_(forceFull) {
 
   // Build one compact all-time map index after source changes. The dashboard's
   // default ALL filter then reads one Drive JSON file instead of every month shard.
-  if (updatedMonths.length || !manifest.allTimeMapSnapshot || !manifest.allTimeMapSnapshot.fileId) {
+  if (fullBuild || updatedMonths.length || !manifest.allTimeMapSnapshot || !manifest.allTimeMapSnapshot.fileId) {
     manifest.allTimeMapSnapshot = writeAllTimeMapSnapshot_(folder, manifest);
   }
 
