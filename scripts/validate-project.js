@@ -35,6 +35,7 @@ function checkJavaScript(source, filename, label) {
 }
 
 let backend = '';
+let geocoder = '';
 let html = '';
 
 try {
@@ -42,6 +43,14 @@ try {
   checkJavaScript(backend, 'Code.gs', 'Apps Script backend syntax');
 } catch (error) {
   fail('Apps Script backend syntax', error);
+}
+
+
+try {
+  geocoder = readProjectFile('CustomerGeocoder.gs');
+  checkJavaScript(geocoder, 'CustomerGeocoder.gs', 'Customer geocoder Apps Script syntax');
+} catch (error) {
+  fail('Customer geocoder Apps Script syntax', error);
 }
 
 try {
@@ -71,6 +80,31 @@ try {
   pass('Apps Script manifest JSON and V8 runtime');
 } catch (error) {
   fail('Apps Script manifest', error);
+}
+
+if (backend && geocoder) {
+  const geocoderFunctions = [
+    'CG_addMenu_',
+    'CG_setup',
+    'CG_testAddress',
+    'CG_runBatchFromMenu',
+    'CG_processBatch_',
+    'CG_retryFailed',
+    'CG_startAuto',
+    'CG_stopAuto'
+  ];
+  const missingGeocoderFunctions = geocoderFunctions.filter((name) =>
+    !new RegExp('function\\\\s+' + name + '\\\\s*\\\\(').test(geocoder)
+  );
+  if (missingGeocoderFunctions.length) {
+    fail('Customer geocoder feature contract', 'Missing function(s): ' + missingGeocoderFunctions.join(', '));
+  } else if (!backend.includes('CG_addMenu_();')) {
+    fail('Customer geocoder menu integration', 'The existing spreadsheet onOpen() does not register the geocoder menu.');
+  } else if (!geocoder.includes("SHEET_NAME: 'List All Customers Handled by Unit'")) {
+    fail('Customer geocoder target sheet', 'Geocoder target sheet is not configured correctly.');
+  } else {
+    pass('Customer geocoder feature and menu contract');
+  }
 }
 
 if (backend && html) {
