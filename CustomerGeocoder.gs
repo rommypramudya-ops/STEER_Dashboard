@@ -1,0 +1,428 @@
+/**
+ * CUSTOMER DIRECTORY GEOCODER
+ * Isolated module for the "List All Customers Handled by Unit" sheet.
+ * Uses the built-in Google Maps Geocoder and a dedicated cache sheet.
+ *
+ * Coordinates are only generated when missing, or when a previously
+ * geocoded address changes. Existing manually entered coordinates are kept.
+ */
+
+const CG_CONFIG = Object.freeze({
+  SPREADSHEET_ID: '1VSygqiuAWKSPkjVQ5VLoLXbFZiETAllh8vNnJp3YTfU',
+  SHEET_NAME: 'List All Customers Handled by Unit',
+  CACHE_SHEET_NAME: '_CG_GEOCODE_CACHE',
+  BATCH_SIZE: 20,
+  DELAY_MS: 700,
+  CACHE_VERSION: 'CG_V1',
+  COUNTRY: 'Indonesia',
+  TRIGGER_MINUTES: 10
+});
+
+const CG_HEADERS = Object.freeze({
+  unit: ['UNIT', 'UNIT USAHA', 'BUSINESS UNIT'],
+  code: ['CUSTOMER CODE', 'KODE PELANGGAN', 'KODE CUSTOMER'],
+  name: ['CUSTOMER NAME', 'NAMA PELANGGAN', 'NAMA CUSTOMER'],
+  address: ['ALAMAT', 'ADDRESS', 'CUSTOMER ADDRESS'],
+  area: ['AREA', 'KOTA', 'KABUPATEN', 'KAB/KOTA'],
+  province: ['PROVINSI', 'PROVINCE'],
+  latitude: ['LATITUDE', 'LAT', 'GARIS LINTANG'],
+  longitude: ['LONGITUDE', 'LONG', 'LNG', 'LON', 'GARIS BUJUR']
+});
+
+const CG_META_HEADERS = [
+  'GEO_STATUS',
+  'GEO_SOURCE_ADDRESS',
+  'GEO_FORMATTED_ADDRESS',
+  'GEO_UPDATED_AT',
+  'GEO_ERROR'
+];
+
+/** Adds a separate menu; called by the dashboard's existing onOpen(). */
+function CG_addMenu_() {
+  SpreadsheetApp.getUi()
+    .createMenu('Customer Geocoder')
+    .addItem('1. Setup geocoder', 'CG_setup')
+    .addItem('2. Test address samples', 'CG_testAddress')
+    .addSeparator()
+    .addItem('3. Process next batch (20)', 'CG_runBatchFromMenu')
+    .addItem('4. Retry NOT_FOUND / ERROR', 'CG_retryFailed')
+    .addSeparator()
+    .addItem('5. Start auto batch (every 10 min)', 'CG_startAuto')
+    .addItem('6. Stop auto batch', 'CG_stopAuto')
+    .addToUi();
+}
+
+/** Creates coordinate/metadata columns and the dedicated cache sheet. */
+function CG_setup() {
+  const sheet = CG_getTargetSheet_();
+  const cols = CG_ensureColumns_(sheet);
+  CG_getCacheSheet_();
+  SpreadsheetApp.getUi().alert(
+    'GEOCODER READY\n\n' +
+    'Target: ' + CG_CONFIG.SHEET_NAME + '\n' +
+    'Address: ' + CG_columnLetter_(cols.address) + '\n' +
+    'Latitude: ' + CG_columnLetter_(cols.latitude) + '\n' +
+    'Longitude: ' + CG_columnLetter_(cols.longitude) + '\n\n' +
+    'Coordinates are placed after PROVINSI. Geocoding runs only when started from this menu.'
+  );
+}
+
+/** Displays up to ten address/query samples without making Maps requests. */
+function CG_testAddress() {
+  const sheet = CG_getTargetSheet_();
+  const cols = CG_ensureColumns_(sheet);
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    SpreadsheetApp.getUi().alert('Belum ada data pelanggan.');
+    return;
+  }
+  const rows = sheet.getRange(2, 1, Math.min(10, lastRow - 1), sheet.getLastColumn()).getDisplayValues();
+  const lines = rows.map(function(row, i) {
+    const address = CG_cleanAddress_(row[cols.address - 1]);
+    const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
+    return (i + 2) + '. ' + (query || '[ALAMAT KOSONG / TIDAK VALID]');
+  });
+  SpreadsheetApp.getUi().alert('SAMPLE GEOCODING QUERY\n\n' + lines.join('\n'));
+}
+
+/** Menu wrapper: runs one batch and shows its result. */
+function CG_runBatchFromMenu() {
+  const result = CG_processBatch_();
+  SpreadsheetApp.getUi().alert(
+    'BATCH SELESAI\n\n' +
+    'Diproses: ' + result.processed + '\n' +
+    'Berhasil: ' + result.success + '\n' +
+    'Tidak ditemukan: ' + result.notFound + '\n' +
+    'Dilewati: ' + result.skipped + '\n' +
+    'Error: ' + result.errors + '\n' +
+    'Sisa kandidat: ' + result.remaining
+  );
+}
+
+/** Trigger entry point; automatically removes itself when no work remains. */
+function CG_autoGeocodeBatch() {
+  const result = CG_processBatch_();
+  if (result.remaining === 0) CG_stopAuto_();
+}
+
+/** Processes at most BATCH_SIZE eligible rows. Safe to run repeatedly. */
+function CG_processBatch_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    return { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: -1 };
+  }
+
+  try {
+    const sheet = CG_getTargetSheet_();
+    const cols = CG_ensureColumns_(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      return { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: 0 };
+    }
+
+    const width = sheet.getLastColumn();
+    const values = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+    const cache = CG_loadCache_();
+    const stats = { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: 0 };
+
+    for (let i = 0; i < values.length; i++) {
+      const row = values[i];
+      const rowNumber = i + 2;
+      const address = CG_cleanAddress_(row[cols.address - 1]);
+      if (!address) {
+        stats.skipped++;
+        continue;
+      }
+
+      const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
+      const status = String(row[cols.status - 1] || '').trim().toUpperCase();
+      const sourceAddress = String(row[cols.sourceAddress - 1] || '').trim();
+      const lat = String(row[cols.latitude - 1] || '').trim();
+      const lng = String(row[cols.longitude - 1] || '').trim();
+
+      // Preserve manually entered coordinates. Re-geocode only rows managed by this module
+      // when their source address changes or when coordinates are missing.
+      if (lat && lng && status !== 'OK' && status !== 'RETRY') {
+        stats.skipped++;
+        continue;
+      }
+      if (status === 'OK' && sourceAddress === query && lat && lng) {
+        stats.skipped++;
+        continue;
+      }
+      if ((status === 'NOT_FOUND' || status === 'ERROR') && sourceAddress === query) {
+        stats.skipped++;
+        continue;
+      }
+
+      if (stats.processed >= CG_CONFIG.BATCH_SIZE) {
+        stats.remaining++;
+        continue;
+      }
+
+      const cacheKey = CG_cacheKey_(query);
+      let result = status !== 'RETRY' ? cache[cacheKey] : null;
+
+      if (!result) {
+        try {
+          result = CG_geocode_(query, address);
+        } catch (error) {
+          result = {
+            status: 'ERROR',
+            lat: '',
+            lng: '',
+            formatted: '',
+            error: String(error && error.message ? error.message : error)
+          };
+        }
+        if (result.status !== 'ERROR') {
+          cache[cacheKey] = result;
+          CG_saveCacheEntry_(cacheKey, query, result);
+        }
+        Utilities.sleep(CG_CONFIG.DELAY_MS);
+      }
+
+      CG_writeResult_(sheet, rowNumber, cols, query, result);
+      stats.processed++;
+      if (result.status === 'OK') stats.success++;
+      else if (result.status === 'NOT_FOUND') stats.notFound++;
+      else stats.errors++;
+    }
+
+    // Count eligible rows after this batch, so auto processing can stop accurately.
+    for (let i = 0; i < values.length; i++) {
+      const row = values[i];
+      const address = CG_cleanAddress_(row[cols.address - 1]);
+      if (!address) continue;
+      const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
+      const status = String(row[cols.status - 1] || '').trim().toUpperCase();
+      const sourceAddress = String(row[cols.sourceAddress - 1] || '').trim();
+      const lat = String(row[cols.latitude - 1] || '').trim();
+      const lng = String(row[cols.longitude - 1] || '').trim();
+      if (lat && lng && status !== 'OK' && status !== 'RETRY') continue;
+      if (status === 'OK' && sourceAddress === query && lat && lng) continue;
+      if ((status === 'NOT_FOUND' || status === 'ERROR') && sourceAddress === query) continue;
+      stats.remaining++;
+    }
+
+    return stats;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Reopens failed rows for one explicit retry; cached NOT_FOUND is bypassed. */
+function CG_retryFailed() {
+  const sheet = CG_getTargetSheet_();
+  const cols = CG_ensureColumns_(sheet);
+  const lastRow = sheet.getLastRow();
+  let count = 0;
+  if (lastRow >= 2) {
+    const statuses = sheet.getRange(2, cols.status, lastRow - 1, 1).getDisplayValues();
+    statuses.forEach(function(row, i) {
+      const status = String(row[0] || '').trim().toUpperCase();
+      if (status === 'NOT_FOUND' || status === 'ERROR') {
+        sheet.getRange(i + 2, cols.status).setValue('RETRY');
+        count++;
+      }
+    });
+  }
+  SpreadsheetApp.getUi().alert(count + ' baris disiapkan untuk retry. Jalankan "Process next batch" untuk memprosesnya.');
+}
+
+/** Starts an opt-in time trigger. It is not created automatically by setup. */
+function CG_startAuto() {
+  CG_stopAuto_();
+  ScriptApp.newTrigger('CG_autoGeocodeBatch').timeBased().everyMinutes(CG_CONFIG.TRIGGER_MINUTES).create();
+  SpreadsheetApp.getUi().alert('Auto batch aktif: maksimal 20 alamat per eksekusi, setiap 10 menit. Pilih Stop auto batch untuk menghentikannya.');
+}
+
+/** User-facing stop action. */
+function CG_stopAuto() {
+  CG_stopAuto_();
+  SpreadsheetApp.getUi().alert('Auto batch dihentikan.');
+}
+
+/** Internal trigger cleanup. */
+function CG_stopAuto_() {
+  ScriptApp.getProjectTriggers().forEach(function(trigger) {
+    if (trigger.getHandlerFunction() === 'CG_autoGeocodeBatch') {
+      ScriptApp.deleteTrigger(trigger);
+    }
+  });
+}
+
+function CG_getTargetSheet_() {
+  const ss = SpreadsheetApp.openById(CG_CONFIG.SPREADSHEET_ID);
+  const sheet = ss.getSheetByName(CG_CONFIG.SHEET_NAME);
+  if (!sheet) throw new Error('Sheet "' + CG_CONFIG.SHEET_NAME + '" tidak ditemukan.');
+  return sheet;
+}
+
+/** Ensures LATITUDE/LONGITUDE immediately follow PROVINSI; metadata follows the data columns. */
+function CG_ensureColumns_(sheet) {
+  let headers = CG_getHeaders_(sheet);
+  const province = CG_findHeader_(headers, CG_HEADERS.province, true);
+  let latitude = CG_findHeader_(headers, CG_HEADERS.latitude, false);
+  let longitude = CG_findHeader_(headers, CG_HEADERS.longitude, false);
+
+  if (!latitude && !longitude) {
+    sheet.insertColumnsAfter(province, 2);
+    sheet.getRange(1, province + 1, 1, 2).setValues([['LATITUDE', 'LONGITUDE']]);
+  } else if (!latitude) {
+    sheet.insertColumnBefore(longitude);
+    sheet.getRange(1, longitude, 1, 1).setValue('LATITUDE');
+  } else if (!longitude) {
+    sheet.insertColumnAfter(latitude);
+    sheet.getRange(1, latitude + 1, 1, 1).setValue('LONGITUDE');
+  }
+
+  headers = CG_getHeaders_(sheet);
+  const required = {
+    address: CG_findHeader_(headers, CG_HEADERS.address, true),
+    area: CG_findHeader_(headers, CG_HEADERS.area, false),
+    province: CG_findHeader_(headers, CG_HEADERS.province, true),
+    latitude: CG_findHeader_(headers, CG_HEADERS.latitude, true),
+    longitude: CG_findHeader_(headers, CG_HEADERS.longitude, true)
+  };
+
+  CG_META_HEADERS.forEach(function(header) {
+    if (!CG_findHeader_(headers, [header], false)) {
+      sheet.getRange(1, sheet.getLastColumn() + 1).setValue(header);
+      headers = CG_getHeaders_(sheet);
+    }
+  });
+
+  required.status = CG_findHeader_(headers, ['GEO_STATUS'], true);
+  required.sourceAddress = CG_findHeader_(headers, ['GEO_SOURCE_ADDRESS'], true);
+  required.formatted = CG_findHeader_(headers, ['GEO_FORMATTED_ADDRESS'], true);
+  required.updated = CG_findHeader_(headers, ['GEO_UPDATED_AT'], true);
+  required.error = CG_findHeader_(headers, ['GEO_ERROR'], true);
+  return required;
+}
+
+function CG_getHeaders_(sheet) {
+  const width = Math.max(sheet.getLastColumn(), 1);
+  return sheet.getRange(1, 1, 1, width).getDisplayValues()[0];
+}
+
+function CG_findHeader_(headers, aliases, required) {
+  const normalized = headers.map(CG_normalizeHeader_);
+  for (let i = 0; i < aliases.length; i++) {
+    const index = normalized.indexOf(CG_normalizeHeader_(aliases[i]));
+    if (index >= 0) return index + 1;
+  }
+  if (required) throw new Error('Header wajib tidak ditemukan: ' + aliases.join(' / '));
+  return 0;
+}
+
+function CG_normalizeHeader_(value) {
+  return String(value || '').toLowerCase().trim().replace(/[\s_-]+/g, '');
+}
+
+function CG_cleanAddress_(value) {
+  let text = String(value || '').replace(/<br\s*\/?>/gi, ', ').replace(/<[^>]*>/g, ' ');
+  text = text.replace(/\r\n|\r|\n/g, ', ').replace(/\s+/g, ' ').trim();
+  text = text.replace(/\s*,\s*/g, ', ').replace(/(?:,\s*){2,}/g, ', ').replace(/^,\s*|,\s*$/g, '');
+  text = text.replace(/\bJalan\b/gi, 'Jl').replace(/\bJln\b/gi, 'Jl');
+  const invalid = ['', '#n/a', '#na', '#ref!', '#value!', 'n/a', 'na', 'null', 'undefined', 'none', '0', '-', '--', '---'];
+  return invalid.indexOf(text.toLowerCase()) >= 0 ? '' : text;
+}
+
+function CG_buildQuery_(address, area, province) {
+  if (!address) return '';
+  const parts = [address, area, province, CG_CONFIG.COUNTRY]
+    .map(function(value) { return String(value || '').trim(); })
+    .filter(function(value, index, array) {
+      return value && array.findIndex(function(other) {
+        return other.toLowerCase() === value.toLowerCase();
+      }) === index;
+    });
+  return parts.join(', ');
+}
+
+function CG_geocode_(query, cleanAddress) {
+  const response = Maps.newGeocoder().setLanguage('id').setRegion('id').geocode(query);
+  if (!response || !response.results || !response.results.length) {
+    return { status: 'NOT_FOUND', lat: '', lng: '', formatted: '', error: '' };
+  }
+  const match = response.results[0];
+  const location = match.geometry && match.geometry.location;
+  if (!location || !isFinite(Number(location.lat)) || !isFinite(Number(location.lng))) {
+    return { status: 'NOT_FOUND', lat: '', lng: '', formatted: '', error: '' };
+  }
+  const lat = Number(location.lat);
+  const lng = Number(location.lng);
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || (Math.abs(lat) <= 0.01 && Math.abs(lng) <= 0.01)) {
+    return { status: 'NOT_FOUND', lat: '', lng: '', formatted: '', error: 'Koordinat tidak valid atau berada di sekitar Null Island.' };
+  }
+  return {
+    status: 'OK',
+    lat: lat,
+    lng: lng,
+    formatted: match.formatted_address || '',
+    error: ''
+  };
+}
+
+function CG_writeResult_(sheet, row, cols, query, result) {
+  sheet.getRange(row, cols.latitude).setValue(result.status === 'OK' ? result.lat : '');
+  sheet.getRange(row, cols.longitude).setValue(result.status === 'OK' ? result.lng : '');
+  sheet.getRange(row, cols.status).setValue(result.status);
+  sheet.getRange(row, cols.sourceAddress).setValue(query);
+  sheet.getRange(row, cols.formatted).setValue(result.formatted || '');
+  sheet.getRange(row, cols.updated).setValue(new Date());
+  sheet.getRange(row, cols.error).setValue(result.error || '');
+}
+
+function CG_cacheKey_(query) {
+  return CG_CONFIG.CACHE_VERSION + '|' + String(query).toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function CG_getCacheSheet_() {
+  const ss = SpreadsheetApp.openById(CG_CONFIG.SPREADSHEET_ID);
+  let sheet = ss.getSheetByName(CG_CONFIG.CACHE_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(CG_CONFIG.CACHE_SHEET_NAME);
+    sheet.appendRow(['CACHE_KEY', 'QUERY', 'STATUS', 'LATITUDE', 'LONGITUDE', 'FORMATTED_ADDRESS', 'ERROR', 'UPDATED_AT']);
+  }
+  return sheet;
+}
+
+function CG_loadCache_() {
+  const sheet = CG_getCacheSheet_();
+  const lastRow = sheet.getLastRow();
+  const cache = {};
+  if (lastRow < 2) return cache;
+  const rows = sheet.getRange(2, 1, lastRow - 1, 8).getValues();
+  rows.forEach(function(row) {
+    const key = String(row[0] || '');
+    if (!key) return;
+    cache[key] = {
+      status: String(row[2] || ''),
+      lat: row[3],
+      lng: row[4],
+      formatted: row[5] || '',
+      error: row[6] || ''
+    };
+  });
+  return cache;
+}
+
+function CG_saveCacheEntry_(key, query, result) {
+  CG_getCacheSheet_().appendRow([
+    key, query, result.status, result.lat || '', result.lng || '',
+    result.formatted || '', result.error || '', new Date()
+  ]);
+}
+
+function CG_columnLetter_(column) {
+  let value = column;
+  let letter = '';
+  while (value > 0) {
+    const remainder = (value - 1) % 26;
+    letter = String.fromCharCode(65 + remainder) + letter;
+    value = Math.floor((value - remainder) / 26);
+  }
+  return letter;
+}
