@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const assert = require('node:assert/strict');
 
 const ROOT = path.resolve(__dirname, '..');
 const failures = [];
@@ -80,6 +81,59 @@ try {
   pass('Apps Script manifest JSON and V8 runtime');
 } catch (error) {
   fail('Apps Script manifest', error);
+}
+
+if (backend) {
+  try {
+    const sandbox = {};
+    vm.runInNewContext(backend, sandbox, { timeout: 5000, filename: 'Code.gs:runtime-tests' });
+    const tagGps = sandbox.parseCoordinates_('-6.214914, 106.502303');
+    assert.deepEqual(JSON.parse(JSON.stringify(tagGps)), { lat: -6.214914, lng: 106.502303 });
+    assert.equal(sandbox.parseCoordinates_('-0.001203, -0.000156'), null,
+      'Near-(0,0) placeholder must not become a valid marker.');
+    assert.equal(sandbox.parseCoordinates_('91.0000, 106.5000'), null,
+      'Out-of-range latitude must be rejected.');
+
+    const master = { lat: -6.214914, lng: 106.502303 };
+    const farVisit = { visitCoordinates: { lat: -6.214914, lng: 106.503303 } };
+    const farDiff = sandbox.compareVisitLocationWithMaster_(farVisit, {
+      address: 'Jl. Mawar', coordinates: master
+    });
+    assert.ok(farDiff.some((item) => item.field === 'Koordinat GPS' && item.distanceMeters > 50),
+      'Coordinate discrepancy over 50m must be recorded.');
+    const nearVisit = { visitCoordinates: { lat: -6.214914, lng: 106.502503 } };
+    const nearDiff = sandbox.compareVisitLocationWithMaster_(nearVisit, {
+      address: 'Jl. Mawar', coordinates: master
+    });
+    assert.equal(nearDiff.some((item) => item.field === 'Koordinat GPS'), false,
+      'Coordinate drift at or below 50m must not be reported.');
+
+    const olderVisit = {
+      customerCode: 'C001', customerName: 'Customer A', unit: 'FBLJ',
+      visitDateSort: 202611200000, rowNumber: 10, visitDateText: '20 Nov 2026',
+      visitCoordinates: { lat: -6.300000, lng: 106.900000 },
+      masterCoordinates: master, coordinates: { lat: -6.300000, lng: 106.900000 },
+      locationSource: 'Tag GPS', visitCount: 1
+    };
+    const newerWithoutGps = {
+      customerCode: 'C001', customerName: 'Customer A', unit: 'FBLJ',
+      visitDateSort: 202612020000, rowNumber: 20, visitDateText: '02 Dec 2026',
+      visitCoordinates: null, masterCoordinates: master, coordinates: master,
+      locationSource: 'Customer Directory', visitCount: 1
+    };
+    const oldMap = sandbox.buildCustomerMapGroups_([olderVisit]);
+    const newMap = sandbox.buildCustomerMapGroups_([newerWithoutGps]);
+    const mergedMap = sandbox.mergeMapShardPayloads_([
+      { totalVisits: 1, customers: oldMap },
+      { totalVisits: 1, customers: newMap }
+    ]);
+    assert.equal(mergedMap.customers[0].coordinates.lat, -6.3,
+      'Older valid visit GPS must remain preferred over a newer visit with only master fallback.');
+    assert.equal(mergedMap.customers[0].coordinateSource, 'Tag GPS');
+    pass('Runtime GPS parser, Null Island rejection, 50m discrepancy threshold and cross-month latest-visit GPS precedence');
+  } catch (error) {
+    fail('Runtime GPS and map behavior tests', error);
+  }
 }
 
 if (backend) {
