@@ -115,6 +115,7 @@ if (backend && geocoder) {
 if (backend && html) {
   const endpoints = [
     'getDashboardData',
+    'getDashboardBootstrap',
     'getMapSegmentData',
     'getMonthlyVisitTrendSegmentData',
     'getVisitMatrixSummarySegmentData',
@@ -162,6 +163,16 @@ if (backend && html) {
     fail('Customer coverage cache and profile history contract', 'Coverage cache, location discrepancy, or clickable customer profile integration is missing.');
   } else {
     pass('Customer coverage cache, location discrepancy and profile history contract');
+  }
+
+  if (!backend.includes('function getDashboardBootstrap()') ||
+      !html.includes('.getDashboardBootstrap()') ||
+      !html.includes('loadMapSegment();') ||
+      !html.includes('loadChartSegment();') ||
+      !html.includes('loadVisitSummarySegment();')) {
+    fail('Progressive dashboard loading', 'Bootstrap endpoint or independent segment loading is missing.');
+  } else {
+    pass('Progressive dashboard loading');
   }
 }
 
