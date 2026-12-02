@@ -1,0 +1,9 @@
+{
+  "name": "steer-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Customer Visit Dashboard - Google Apps Script",
+  "scripts": {
+    "validate": "node scripts/validate-project.js"
+  }
+}
