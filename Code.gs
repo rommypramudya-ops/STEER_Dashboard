@@ -102,7 +102,10 @@ function CV_refreshCustomerMapSnapshot() {
     const oldSignature = manifest.customerDirectorySnapshot
       ? manifest.customerDirectorySnapshot.signature
       : '';
-    let changed = oldSignature !== directory.signature;
+    let changed = oldSignature !== directory.signature ||
+      !manifest.customerDirectorySnapshot ||
+      Number(manifest.customerDirectorySnapshot.entryCount || 0) !== directory.entries.length ||
+      Number(manifest.customerDirectorySnapshot.totalMasterCustomers || 0) !== directory.totalMasterCustomers;
     if (changed) {
       manifest.customerDirectorySnapshot = writeCustomerDirectorySnapshot_(
         getCacheFolder_(),
@@ -1264,7 +1267,9 @@ function syncSourceToJsonCache_(forceFull) {
   // Persist a compact customer-master snapshot so dashboard requests never need
   // to reopen and scan the source master sheet for coverage calculations.
   if (!manifest.customerDirectorySnapshot ||
-      manifest.customerDirectorySnapshot.signature !== context.customerDirectorySignature) {
+      manifest.customerDirectorySnapshot.signature !== context.customerDirectorySignature ||
+      Number(manifest.customerDirectorySnapshot.entryCount || 0) !== context.customerDirectoryEntries.length ||
+      Number(manifest.customerDirectorySnapshot.totalMasterCustomers || 0) !== context.customerDirectoryTotal) {
     manifest.customerDirectorySnapshot = writeCustomerDirectorySnapshot_(
       folder,
       context.customerDirectoryEntries,
@@ -1323,6 +1328,8 @@ function getSourceContext_() {
     headerInfo: headerInfo,
     headerDisplay: headerGrid[headerInfo.rowIndex],
     customerDirectory: customerDirectory.byCodeAndUnit,
+    customerDirectoryEntries: customerDirectory.entries,
+    customerDirectoryTotal: customerDirectory.totalMasterCustomers,
     customerDirectorySignature: customerDirectory.signature
   };
 }
