@@ -82,6 +82,23 @@ try {
   fail('Apps Script manifest', error);
 }
 
+if (backend) {
+  const requiredLocationLogic = [
+    'record.visitCoordinates = tagCoordinates || addressCoordinates || null;',
+    'record.masterCoordinates = directoryCoordinates || null;',
+    'calculateCoordinateDistanceMeters_',
+    'GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01',
+    'const latestVisitGps = visits.find(function (record) { return !!record.visitCoordinates; }) || null;',
+    'coordinateSource: latestVisitGps ? latestVisitGps.locationSource'
+  ];
+  const missingLocationLogic = requiredLocationLogic.filter((snippet) => !backend.includes(snippet));
+  if (missingLocationLogic.length) {
+    fail('Visit GPS and master coordinate precedence', 'Missing coordinate handling: ' + missingLocationLogic.join(' | '));
+  } else {
+    pass('Visit GPS/master coordinate separation, distance comparison and latest valid visit GPS precedence');
+  }
+}
+
 if (backend && geocoder) {
   const geocoderFunctions = [
     'CG_addMenu_',
