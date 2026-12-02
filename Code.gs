@@ -1929,9 +1929,21 @@ function buildCustomerMapGroups_(records) {
   return Object.keys(groups).map(function (key) {
     const visits = groups[key].sort(compareRecordsNewestFirst_);
     const latest = visits[0];
-    const latestGps = visits.find(function (record) { return !!record.coordinates; }) || null;
+    // Prefer the newest actual visit GPS across all visits. A newer visit with
+    // no GPS must not hide an older valid visit GPS behind its master fallback.
+    const latestVisitGps = visits.find(function (record) { return !!record.visitCoordinates; }) || null;
+    const latestMasterGps = visits.find(function (record) {
+      return !!record.masterCoordinates || (!!record.coordinates && record.locationSource === 'Customer Directory');
+    }) || null;
+    const latestGps = latestVisitGps || latestMasterGps ||
+      visits.find(function (record) { return !!record.coordinates; }) || null;
+    const selectedCoordinates = latestGps
+      ? (latestVisitGps ? latestVisitGps.visitCoordinates :
+        (latestGps.masterCoordinates || latestGps.coordinates))
+      : null;
     const latestOrder = recordOrderValue_(latest);
-    const coordinateOrder = latestGps ? recordOrderValue_(latestGps) : 0;
+    const coordinateOrder = latestVisitGps ? recordOrderValue_(latestVisitGps) :
+      (latestMasterGps ? 0 : (latestGps ? recordOrderValue_(latestGps) : 0));
     return {
       customerKey: key,
       customerCode: latest.customerCode,
@@ -1949,10 +1961,11 @@ function buildCustomerMapGroups_(records) {
       latestVisitDate: latest.visitDateText,
       latestVisitOrder: latestOrder,
       visitCount: visits.length,
-      coordinates: latestGps ? latestGps.coordinates : null,
-      coordinateDate: latestGps ? latestGps.visitDateText : '',
+      coordinates: selectedCoordinates,
+      coordinateDate: latestVisitGps ? latestVisitGps.visitDateText : '',
       coordinateOrder: coordinateOrder,
-      coordinateSource: latestGps ? latestGps.locationSource : ''
+      coordinateSource: latestVisitGps ? latestVisitGps.locationSource :
+        (selectedCoordinates ? 'Customer Master Geocoding' : '')
     };
   });
 }
