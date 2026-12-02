@@ -327,13 +327,65 @@ function getMapSegmentData_(manifest, mapFilter) {
   const monthKeys = selectedMonthKeys_(manifest, mapFilter.month);
   const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
   const merged = mergeMapShardPayloads_(payloads);
+  const snapshot = readCustomerDirectorySnapshot_(manifest);
+  const visitByCustomer = {};
+  const visitByCode = {};
+  merged.markers.forEach(function (marker) {
+    const codeKey = normalizeValue_(marker.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(marker.unit));
+    if (!codeKey) return;
+    visitByCustomer[codeKey + '\u001f' + unitKey] = marker;
+    if (!visitByCode[codeKey]) visitByCode[codeKey] = [];
+    visitByCode[codeKey].push(marker);
+  });
+
+  const masterMarkers = [];
+  let customersWithGps = 0;
+  let customersWithoutGps = 0;
+  (snapshot.entries || []).forEach(function (entry) {
+    const coordinates = entry.coordinates;
+    if (!coordinates || !isFinite(Number(coordinates.lat)) || !isFinite(Number(coordinates.lng))) {
+      customersWithoutGps++;
+      return;
+    }
+    customersWithGps++;
+    const codeKey = normalizeValue_(entry.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(entry.unit));
+    const visit = visitByCustomer[codeKey + '\u001f' + unitKey] ||
+      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) ? visitByCode[codeKey][0] : null);
+    masterMarkers.push({
+      customerCode: entry.customerCode,
+      customerLookupKey: entry.customerCode,
+      customerName: entry.customerName || (visit && visit.customerName) || '',
+      unit: displayUnitName_(entry.unit),
+      acknowledgement: visit ? (visit.acknowledgement || 'Tidak diisi') : 'Belum dikunjungi',
+      customerStatus: visit ? (visit.customerStatus || 'Tidak diisi') : 'Tidak diketahui',
+      visitStatus: visit ? visit.visitStatus : 'Belum dikunjungi',
+      receivable: visit ? visit.receivable : null,
+      address: entry.address || (visit && visit.address) || '',
+      district: visit ? visit.district : '',
+      city: entry.area || (visit && visit.city) || '',
+      province: entry.province || (visit && visit.province) || '',
+      latestVisitDate: visit ? visit.latestVisitDate : '',
+      visitCount: visit ? Number(visit.visitCount || 0) : 0,
+      lat: Number(coordinates.lat),
+      lng: Number(coordinates.lng),
+      coordinateDate: '',
+      coordinateSource: 'Customer Master Geocoding',
+      isVisitedInFilter: !!visit
+    });
+  });
+
+  const coverage = getCustomerCoverageSummary_(manifest);
+  coverage.customersWithGps = customersWithGps;
+  coverage.customersWithoutGps = customersWithoutGps;
   return {
-    markers: merged.markers,
+    markers: masterMarkers,
     totalVisits: merged.totalVisits,
     uniqueCustomers: merged.uniqueCustomers,
-    customersWithGps: merged.markers.length,
-    customersWithoutGps: merged.customersWithoutGps,
-    coverage: getCustomerCoverageSummary_(manifest)
+    customersWithGps: customersWithGps,
+    customersWithoutGps: customersWithoutGps,
+    coverage: coverage
   };
 }
 
@@ -447,6 +499,8 @@ function getCustomerCoverageSummary_(manifest) {
     totalVisits: Number(manifest.totalRecords || 0),
     visitedCustomers: visitedCustomers,
     totalCustomers: totalCustomers,
+    customersWithGps: entries.filter(function (entry) { return !!entry.coordinates; }).length,
+    customersWithoutGps: entries.filter(function (entry) { return !entry.coordinates; }).length,
     remainingCustomers: Math.max(0, totalCustomers - visitedCustomers),
     unmatchedVisitedCustomers: Object.keys(unmatchedVisited).length,
     coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
