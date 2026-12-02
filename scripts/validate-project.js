@@ -46,12 +46,12 @@ try {
 
 try {
   html = readProjectFile('Index.html');
-  const scriptTags = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
   const inlineScripts = scriptTags.filter((match) => {
     const attributes = match[1] || '';
-    const type = (attributes.match(/\\btype\\s*=\\s*["']([^"']+)["']/i) || [])[1] || 'text/javascript';
-    return !/\\bsrc\\s*=/i.test(attributes) &&
-      /^(text|application)\\/(javascript|ecmascript)$/i.test(type.trim());
+    const type = (attributes.match(/\btype\s*=\s*["']([^"']+)["']/i) || [])[1] || 'text/javascript';
+    return !/\bsrc\s*=/i.test(attributes) &&
+      /^(text|application)\/(javascript|ecmascript)$/i.test(type.trim());
   });
 
   if (inlineScripts.length === 0) {
@@ -91,7 +91,7 @@ if (backend && html) {
   if (missing.length) fail('Dashboard API contract', 'Missing backend/UI endpoint(s): ' + missing.join(', '));
   else pass('Dashboard API endpoint contract');
 
-  const ids = [...html.matchAll(/\\bid=["']([^"']+)["']/g)].map((match) => match[1]);
+  const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   if (duplicates.length) fail('HTML element IDs', 'Duplicate IDs: ' + duplicates.join(', '));
   else pass('HTML element IDs are unique');
@@ -113,8 +113,8 @@ if (backend && html) {
 }
 
 if (failures.length) {
-  console.error('\\nValidation failed: ' + failures.length + ' issue(s).');
+  console.error('\nValidation failed: ' + failures.length + ' issue(s).');
   process.exit(1);
 }
 
-console.log('\\nValidation successful: ' + checks.length + ' checks passed.');
+console.log('\nValidation successful: ' + checks.length + ' checks passed.');
