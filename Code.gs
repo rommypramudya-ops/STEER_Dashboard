@@ -1315,8 +1315,8 @@ function compareVisitLocationWithMaster_(record, directoryEntry) {
 function normalizeLocationText_(value) {
   return String(value || '')
     .toLowerCase()
-    .replace(/\\bjalan\\b/g, 'jl')
-    .replace(/\\bjln\\b/g, 'jl')
+    .replace(/\bjalan\b/g, 'jl')
+    .replace(/\bjln\b/g, 'jl')
     .replace(/[^a-z0-9]/g, '');
 }
 
