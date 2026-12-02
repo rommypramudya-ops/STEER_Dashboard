@@ -184,6 +184,16 @@ if (backend && html) {
     pass('Customer master map integration and unvisited-customer state');
   }
 
+  if (!backend.includes('function writeAllTimeMapSnapshot_') ||
+      !backend.includes('function readAllTimeMapSnapshot_') ||
+      !backend.includes('manifest.allTimeMapSnapshot') ||
+      !backend.includes("readAllTimeMapSnapshot_(manifest)") ||
+      !backend.includes('customers: customers')) {
+    fail('All-time map snapshot cache', 'ALL map and coverage requests must use the persisted merged customer index.');
+  } else {
+    pass('All-time map snapshot cache');
+  }
+
   if (!backend.includes('function writeCustomerDirectorySnapshot_') ||
       !backend.includes('function readCustomerDirectorySnapshot_') ||
       !backend.includes('customerDirectorySnapshot') ||
