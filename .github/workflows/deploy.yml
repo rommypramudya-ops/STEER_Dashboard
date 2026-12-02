@@ -1,0 +1,68 @@
+name: Deploy STEER Dashboard to Apps Script
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Confirm that this reviewed commit may replace production Apps Script source and update the existing Web App deployment."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Manual production deployment
+    if: ${{ inputs.confirm_production == true }}
+    runs-on: ubuntu-latest
+    env:
+      DASHBOARD_DEPLOYMENT_ID: "AKfycby9wwlXuXlPTzr_n0ZtN3cJgl3TzzL1XwtiYjMGhn_5d_NVHZtmdKUJOQCPyzPwuI_nBA"
+
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate before deployment
+        run: npm run validate
+
+      - name: Install clasp
+        run: npm install --global @google/clasp@3
+
+      - name: Write temporary clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_JSON: ${{ secrets.CLASP_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Missing repository secret CLASPRC_JSON."
+            exit 1
+          fi
+          if [ -z "$CLASP_JSON" ]; then
+            echo "::error::Missing repository secret CLASP_JSON."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '%s' "$CLASP_JSON" > .clasp.json
+          node -e "const c=require('./.clasp.json'); if(!c.scriptId) process.exit(1);"
+
+      - name: Push Apps Script source
+        run: clasp push --force
+
+      - name: Update the existing Web App deployment
+        run: |
+          clasp create-deployment \
+            --deploymentId "$DASHBOARD_DEPLOYMENT_ID" \
+            --description "GitHub Actions ${GITHUB_SHA:0:12}"
+
+      - name: Remove temporary credentials
+        if: always()
+        run: |
+          rm -f "$HOME/.clasprc.json" .clasp.json
