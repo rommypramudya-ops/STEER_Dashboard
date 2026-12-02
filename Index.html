@@ -406,12 +406,32 @@
 
     function loadDashboard() {
       invalidateSegmentRequests();
-      showLoading(true, 'Memuat dashboard dari JSON cache...');
+      showLoading(true, 'Memuat ringkasan dashboard...');
       hideError();
       google.script.run
-        .withSuccessHandler(renderDashboardResponse)
+        .withSuccessHandler(function (bootstrap) {
+          latestDashboardData = {
+            meta: bootstrap.meta || {},
+            options: bootstrap.options || {},
+            filters: bootstrap.filters || {},
+            map: null,
+            chart: null,
+            visitSummary: null
+          };
+          document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
+          populateFilters(bootstrap.options || {});
+          setDashboardControlsEnabled(true);
+          updateMetadata(bootstrap.meta || {});
+          showLoading(false);
+
+          // Load heavy sections independently so one slow segment does not
+          // block the first paint or the other dashboard sections.
+          loadMapSegment();
+          loadChartSegment();
+          loadVisitSummarySegment();
+        })
         .withFailureHandler(handleDashboardError)
-        .getDashboardData(currentFilters());
+        .getDashboardBootstrap();
     }
 
     function invalidateSegmentRequests() {
