@@ -174,6 +174,16 @@ if (backend && html) {
   } else {
     pass('Progressive dashboard loading');
   }
+
+  if (!backend.includes('function writeCustomerDirectorySnapshot_') ||
+      !backend.includes('function readCustomerDirectorySnapshot_') ||
+      !backend.includes('customerDirectorySnapshot') ||
+      !backend.includes('readCustomerDirectorySnapshot_(manifest)') ||
+      backend.includes('SpreadsheetApp.openById(CV_CONFIG.SOURCE_SPREADSHEET_ID);', backend.indexOf('function getCustomerCoverageSummary_'))) {
+    fail('Customer directory snapshot cache', 'Coverage must use the persisted customer directory snapshot instead of scanning the live master sheet.');
+  } else {
+    pass('Customer directory snapshot cache');
+  }
 }
 
 if (failures.length) {
