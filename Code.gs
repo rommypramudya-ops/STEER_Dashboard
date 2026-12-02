@@ -1007,11 +1007,11 @@ function getSourceContext_() {
 function readCustomerDirectory_(ss) {
   const sheet = ss.getSheetByName(CV_CONFIG.CUSTOMER_DIRECTORY_SHEET_NAME);
   if (!sheet) throw new Error('Tab customer master "' + CV_CONFIG.CUSTOMER_DIRECTORY_SHEET_NAME + '" tidak ditemukan.');
-  const lastRow = sheet.getLastRow();
-  const lastColumn = sheet.getLastColumn();
+  let lastRow = sheet.getLastRow();
+  let lastColumn = sheet.getLastColumn();
   if (lastRow < 1 || lastColumn < 1) throw new Error('Tab customer master tidak memiliki header.');
 
-  const headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+  let headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
   const findColumn = function (aliases) {
     const wanted = aliases.map(normalizeHeader_);
     for (let i = 0; i < headers.length; i++) {
@@ -1019,6 +1019,17 @@ function readCustomerDirectory_(ss) {
     }
     return -1;
   };
+  const provinceIndex = findColumn(['Provinsi', 'Province']);
+  if (provinceIndex < 0) throw new Error('Header PROVINSI tidak ditemukan pada tab customer master.');
+  const missingCoordinateHeaders = [];
+  if (findColumn(['Latitude', 'Lat']) < 0) missingCoordinateHeaders.push('LATITUDE');
+  if (findColumn(['Longitude', 'Long', 'Lng', 'Lon']) < 0) missingCoordinateHeaders.push('LONGITUDE');
+  if (missingCoordinateHeaders.length) {
+    sheet.insertColumnsAfter(provinceIndex + 1, missingCoordinateHeaders.length);
+    sheet.getRange(1, provinceIndex + 2, 1, missingCoordinateHeaders.length).setValues([missingCoordinateHeaders]);
+    lastColumn = sheet.getLastColumn();
+    headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0];
+  }
   const columns = {
     unit: findColumn(['Unit', 'Unit Usaha', 'Business Unit']),
     code: findColumn(['Customer Code', 'Kode Pelanggan', 'Kode Customer']),
