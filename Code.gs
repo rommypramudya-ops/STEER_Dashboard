@@ -34,6 +34,9 @@ function onOpen(e) {
     .createMenu('Customer Visit Dashboard')
     .addItem('Buka Dashboard', 'openCustomerVisitDashboard')
     .addToUi();
+
+  // Separate customer geocoding tools; defined in CustomerGeocoder.gs.
+  CG_addMenu_();
 }
 
 /** Rebuilds the custom menu after the script is installed in a bound spreadsheet. */
