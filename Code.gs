@@ -325,18 +325,37 @@ function buildDashboardMeta_(manifest, mapData) {
 
 function getMapSegmentData_(manifest, mapFilter) {
   const monthKeys = selectedMonthKeys_(manifest, mapFilter.month);
-  const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
+  const useAllTimeSnapshot = String(mapFilter.month || 'ALL').toUpperCase() === 'ALL' &&
+    manifest.allTimeMapSnapshot && manifest.allTimeMapSnapshot.fileId;
+  const payloads = useAllTimeSnapshot
+    ? [readAllTimeMapSnapshot_(manifest)]
+    : readFunctionPayloads_(manifest, monthKeys, 'map');
   const merged = mergeMapShardPayloads_(payloads);
   const snapshot = readCustomerDirectorySnapshot_(manifest);
   const visitByCustomer = {};
   const visitByCode = {};
-  merged.markers.forEach(function (marker) {
-    const codeKey = normalizeValue_(marker.customerCode);
-    const unitKey = normalizeValue_(displayUnitName_(marker.unit));
+  (merged.customers || []).forEach(function (customer) {
+    const codeKey = normalizeValue_(customer.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(customer.unit));
     if (!codeKey) return;
-    visitByCustomer[codeKey + '\u001f' + unitKey] = marker;
+    const visit = {
+      customerCode: customer.customerCode,
+      customerName: customer.customerName,
+      unit: customer.unit,
+      acknowledgement: customer.acknowledgement,
+      customerStatus: customer.customerStatus,
+      visitStatus: customer.visitStatus,
+      receivable: customer.receivable,
+      address: customer.address,
+      district: customer.district,
+      city: customer.city,
+      province: customer.province,
+      latestVisitDate: customer.latestVisitDate,
+      visitCount: Number(customer.visitCount || 0)
+    };
+    visitByCustomer[codeKey + '\u001f' + unitKey] = visit;
     if (!visitByCode[codeKey]) visitByCode[codeKey] = [];
-    visitByCode[codeKey].push(marker);
+    visitByCode[codeKey].push(visit);
   });
 
   const masterMarkers = [];
@@ -456,7 +475,9 @@ function getCustomerCoverageSummary_(manifest) {
   }
 
   const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
-  const payloads = readFunctionPayloads_(manifest, monthKeys, 'map');
+  const payloads = manifest.allTimeMapSnapshot && manifest.allTimeMapSnapshot.fileId
+    ? [readAllTimeMapSnapshot_(manifest)]
+    : readFunctionPayloads_(manifest, monthKeys, 'map');
   const directorySnapshot = readCustomerDirectorySnapshot_(manifest);
   const directoryByCodeAndUnit = {};
   const entries = directorySnapshot.entries || [];
@@ -940,6 +961,7 @@ function mergeMapShardPayloads_(payloads) {
   });
   return {
     markers: markers,
+    customers: customers,
     totalVisits: totalVisits,
     uniqueCustomers: customers.length,
     customersWithoutGps: customers.filter(function (c) { return !c.coordinates; }).length
@@ -1160,6 +1182,12 @@ function syncSourceToJsonCache_(forceFull) {
       context.customerDirectorySignature,
       context.customerDirectoryTotal
     );
+  }
+
+  // Build one compact all-time map index after source changes. The dashboard's
+  // default ALL filter then reads one Drive JSON file instead of every month shard.
+  if (updatedMonths.length || !manifest.allTimeMapSnapshot || !manifest.allTimeMapSnapshot.fileId) {
+    manifest.allTimeMapSnapshot = writeAllTimeMapSnapshot_(folder, manifest);
   }
 
   saveCacheManifest_(folder, manifest);
@@ -1538,6 +1566,45 @@ function getFunctionMonthFolder_(rootFolder, functionName, monthKey) {
 
 function getSystemFolder_(rootFolder) {
   return getOrCreateChildFolder_(rootFolder, '_SYSTEM');
+}
+
+/** Persist the merged all-time customer map once per sync, avoiding N monthly Drive reads on ALL. */
+function writeAllTimeMapSnapshot_(rootFolder, manifest) {
+  const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
+  const monthPayloads = readFunctionPayloads_(manifest, monthKeys, 'map');
+  const merged = mergeMapShardPayloads_(monthPayloads);
+  const payload = {
+    schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+    generatedAt: new Date().toISOString(),
+    monthCount: monthKeys.length,
+    totalVisits: merged.totalVisits,
+    customers: merged.customers || []
+  };
+  const folder = getSystemFolder_(rootFolder);
+  const content = JSON.stringify(payload);
+  const iterator = folder.getFilesByName('map_all.json');
+  const file = iterator.hasNext()
+    ? iterator.next()
+    : folder.createFile('map_all.json', content, MimeType.PLAIN_TEXT);
+  if (file.getBlob().getDataAsString('UTF-8') !== content) file.setContent(content);
+  return {
+    fileId: file.getId(),
+    monthCount: monthKeys.length,
+    customerCount: payload.customers.length,
+    totalVisits: payload.totalVisits,
+    updatedAt: payload.generatedAt
+  };
+}
+
+/** Read the single all-time map index used by the ALL map filter and coverage calculation. */
+function readAllTimeMapSnapshot_(manifest) {
+  const info = manifest.allTimeMapSnapshot;
+  if (!info || !info.fileId) throw new Error('ALL_TIME_MAP_SNAPSHOT_MISSING: Jalankan Refresh untuk membangun indeks peta all-time.');
+  const payload = readJsonFileById_(info.fileId, 'map_all_' + (info.updatedAt || info.fileId));
+  if (!payload || !Array.isArray(payload.customers)) {
+    throw new Error('ALL_TIME_MAP_SNAPSHOT_INVALID: Indeks peta all-time tidak valid. Jalankan Refresh.');
+  }
+  return payload;
 }
 
 function cacheStructureDescription_() {
