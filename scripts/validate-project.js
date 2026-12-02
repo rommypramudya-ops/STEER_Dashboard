@@ -94,7 +94,7 @@ if (backend && geocoder) {
     'CG_stopAuto'
   ];
   const missingGeocoderFunctions = geocoderFunctions.filter((name) =>
-    !new RegExp('function\\\\s+' + name + '\\\\s*\\\\(').test(geocoder)
+    !new RegExp('function\\s+' + name + '\\s*\\(').test(geocoder)
   );
   if (missingGeocoderFunctions.length) {
     fail('Customer geocoder feature contract', 'Missing function(s): ' + missingGeocoderFunctions.join(', '));
