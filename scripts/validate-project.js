@@ -175,6 +175,15 @@ if (backend && html) {
     pass('Progressive dashboard loading');
   }
 
+  if (!backend.includes('const snapshot = readCustomerDirectorySnapshot_(manifest);') ||
+      !backend.includes('isVisitedInFilter: !!visit') ||
+      !html.includes('Belum dikunjungi pada periode ini') ||
+      !html.includes('customer master ber-GPS')) {
+    fail('Customer master map integration', 'Map must plot geocoded customer-master coordinates and distinguish customers not visited in the selected period.');
+  } else {
+    pass('Customer master map integration and unvisited-customer state');
+  }
+
   if (!backend.includes('function writeCustomerDirectorySnapshot_') ||
       !backend.includes('function readCustomerDirectorySnapshot_') ||
       !backend.includes('customerDirectorySnapshot') ||
