@@ -3102,7 +3102,7 @@
         document.getElementById('visitMatrixSummary').innerHTML = '<div class="section-note" style="padding:12px 4px">Tidak ada data pada filter ini.</div>';
         return;
       }
-      let html = '<table><thead><tr><th>Unit Usaha</th><th>Status Pelanggan</th>';
+      let html = '<table class="visit-result-matrix"><colgroup><col class="col-unit"><col class="col-status">' + categories.map(function () { return '<col class="col-category">'; }).join('') + '<col class="col-total"></colgroup><thead><tr><th>Unit Usaha</th><th>Status Pelanggan</th>';
       categories.forEach(function (category, index) {
         const key = String(category).toLowerCase().replace(/[\s_-]+/g, '');
         const color = acknowledgementCategoryColor(key, index);
@@ -3116,18 +3116,20 @@
         const statuses = unit.statuses || [];
         statuses.forEach(function (status, index) {
           html += '<tr>';
-          if (index === 0) html += '<td class="unit-label" rowspan="' + statuses.length + '">' + escapeHtml(unit.unit) + '</td>';
+          if (index === 0) html += '<td class="unit-label" rowspan="' + statuses.length + '"><span class="unit-name-chip">' + escapeHtml(unit.unit) + '</span></td>';
           const statusKey = String(status.status).toLowerCase().replace(/[\s_-]+/g, '');
           const statusColor = customerStatusColor(statusKey, 0);
-          html += '<td style="font-weight:700;color:' + statusColor + '">' + escapeHtml(status.status) + '</td>';
-          categories.forEach(function (category) {
+          html += '<td class="status-name-cell"><span class="status-name-text" style="--status-tone:' + statusColor + '">' + escapeHtml(status.status) + '</span></td>';
+          categories.forEach(function (category, categoryIndex) {
             const count = Number((status.categories || {})[category] || 0);
             grand[category] += count;
             const isClickable = count > 0;
-            const button = '<button type="button" class="summary-count-btn" data-summary-cell="1" data-unit="' + escapeAttr(unit.unit) + '" data-status="' + escapeAttr(status.status) + '" data-acknowledgement="' + escapeAttr(category) + '"' + (isClickable ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
-            html += '<td class="num">' + button + '</td>';
+            const categoryKey = String(category).toLowerCase().replace(/[\\s_-]+/g, '');
+            const categoryTone = acknowledgementCategoryColor(categoryKey, categoryIndex);
+            const button = '<button type="button" class="summary-count-btn" style="--category-tone:' + categoryTone + '" data-summary-cell="1" data-unit="' + escapeAttr(unit.unit) + '" data-status="' + escapeAttr(status.status) + '" data-acknowledgement="' + escapeAttr(category) + '"' + (isClickable ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
+            html += '<td class="num category-value category-value-' + categoryIndex + '">' + button + '</td>';
           });
-          html += '<td class="num">' + formatNumber(status.total || 0) + '</td></tr>';
+          html += '<td class="num row-total-value">' + formatNumber(status.total || 0) + '</td></tr>';
         });
         grandTotal += Number(unit.total || 0);
       });
@@ -3135,9 +3137,9 @@
       categories.forEach(function (category) {
         const count = grand[category] || 0;
         const button = '<button type="button" class="summary-count-btn" data-summary-cell="1" data-unit="" data-status="" data-acknowledgement="' + escapeAttr(category) + '"' + (count > 0 ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
-        html += '<td class="num">' + button + '</td>';
+        html += '<td class="num category-value category-value-' + categories.indexOf(category) + '">' + button + '</td>';
       });
-      html += '<td class="num">' + formatNumber(grandTotal) + '</td></tr></tbody></table>';
+      html += '<td class="num row-total-value grand-total-value">' + formatNumber(grandTotal) + '</td></tr></tbody></table>';
       document.getElementById('visitMatrixSummary').innerHTML = html;
     }
 
