@@ -174,7 +174,7 @@
   </style>
 </head>
 <body>
-  <div class="loading" id="loading"><div class="loading-card"><span class="spinner"></span><span id="loadingMessage">Memuat dashboard dari JSON cache...</span></div></div>
+  <div class="loading" id="loading"><div class="loading-card"><span class="spinner"></span><span id="loadingMessage">Memuat dashboard standalone...</span></div></div>
   <div class="customer-modal-overlay" id="summaryCustomerModal" role="dialog" aria-modal="true" aria-labelledby="summaryCustomerModalTitle">
     <div class="customer-modal">
       <div class="customer-modal-header">
@@ -551,23 +551,7 @@
       }
     }
 
-    function renderDashboardResponse(data) {
-      invalidateSegmentRequests();
-      ['mapPanel', 'chartPanel', 'visitSummaryPanel'].forEach(function (id) { setSegmentBusy(id, false); });
-      latestDashboardData = data;
-      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
-      populateFilters(data.options || {});
-      setDashboardControlsEnabled(true);
-      const mapData = data.map || data.kpi || {};
-      updateKpis(mapData);
-      renderMap((data.map || {}).markers || data.markers || []);
-      renderDualTrendCharts(data.chart || { labels: [], status: {}, acknowledgement: {} });
-      renderVisitMatrixSummary(data.visitSummary || {});
-      updateMetadata(data.meta || {});
-      showLoading(false);
-    }
-
-    function handleDashboardError(error) {
+        function handleDashboardError(error) {
       showLoading(false);
       document.getElementById('connectionStatus').innerHTML = '<span class="status-dot" style="background:#B42318"></span> APP ERROR';
       const message = error && error.message ? error.message : String(error);
@@ -725,7 +709,9 @@
     function renderCustomerDetail(data, targetId) {
       const c = data.customer || {};
       const history = data.history || [];
-      const address = [c.address, c.district, c.city, c.province, c.postalCode].filter(Boolean).join(', ');
+      const address = data.unvisited
+        ? (c.masterAddress || [c.address, c.district, c.city, c.province, c.postalCode].filter(Boolean).join(', '))
+        : (c.latestVisitAddress || [c.address, c.district, c.city, c.province, c.postalCode].filter(Boolean).join(', '));
       let html = '';
       html += '<div class="customer-code">' + escapeHtml(c.customerCode || '-') + '</div>';
       html += '<div class="customer-name">' + escapeHtml(c.customerName || 'Nama pelanggan tidak tersedia') + '</div>';
