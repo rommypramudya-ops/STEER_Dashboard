@@ -1270,7 +1270,140 @@
       .coverage-stat-line { grid-template-columns: 8px minmax(0,1fr) minmax(38px,auto); }
     }
 
-  </style>
+  
+    /* Coverage layout refinement: unit list on the left, consolidated total on the right.
+       Intentionally isolated from map and marker styling. */
+    #visitCoveragePanel .coverage-breakdown {
+      display: grid;
+      grid-template-columns: minmax(0,1.18fr) minmax(190px,.82fr);
+      align-items: stretch;
+      gap: 13px;
+      min-height: 0;
+    }
+    #visitCoveragePanel .coverage-units-column {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    #visitCoveragePanel .coverage-column-heading,
+    #visitCoveragePanel .coverage-overview-topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #738196;
+      font-size: 9px;
+      font-weight: 850;
+      letter-spacing: .7px;
+    }
+    #visitCoveragePanel .coverage-column-heading small {
+      color: #98A4B4;
+      font-size: 9px;
+      font-weight: 650;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    #visitCoveragePanel .coverage-unit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    #visitCoveragePanel .coverage-unit-row {
+      display: grid;
+      grid-template-columns: minmax(0,1fr);
+      gap: 6px;
+      padding: 9px 11px;
+      border: 1px solid #E4EBF2;
+      border-radius: 10px;
+      background: linear-gradient(105deg,#FFFFFF 0%,#F7FAFD 100%);
+      box-shadow: 0 3px 9px rgba(10,17,40,.035);
+    }
+    #visitCoveragePanel .coverage-unit-row.blue { border-left: 3px solid #29ABE0; }
+    #visitCoveragePanel .coverage-unit-row.green { border-left: 3px solid #A6CE3A; }
+    #visitCoveragePanel .coverage-unit-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    #visitCoveragePanel .coverage-unit-ident {
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+    }
+    #visitCoveragePanel .coverage-unit-ident strong { font-size: 11px; }
+    #visitCoveragePanel .coverage-unit-ident span { font-size: 9px; }
+    #visitCoveragePanel .coverage-unit-percent { font-size: 12px; }
+    #visitCoveragePanel .coverage-unit-progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      color: #7B8798;
+      font-size: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+    #visitCoveragePanel .coverage-unit-progress-meta b { color: #24344D; font-weight: 850; }
+    #visitCoveragePanel .coverage-unit-row .coverage-track { height: 5px; margin-top: 0; }
+    #visitCoveragePanel .coverage-overview {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      min-width: 0;
+      min-height: 100%;
+      padding: 13px 12px;
+      border: 1px solid #D9EAF4;
+      border-radius: 13px;
+      background:
+        radial-gradient(circle at 85% 12%,rgba(41,171,224,.14),transparent 34%),
+        linear-gradient(155deg,#F2F9FD 0%,#F7FBFE 55%,#EFF7F3 100%);
+    }
+    #visitCoveragePanel .coverage-overview-topline { width: 100%; }
+    #visitCoveragePanel .coverage-overview-topline i {
+      width: 7px; height: 7px; border-radius: 50%; background: #058743;
+      box-shadow: 0 0 0 4px rgba(5,135,67,.10);
+    }
+    #visitCoveragePanel .coverage-donut { flex: 0 0 126px; width: 126px; height: 126px; }
+    #visitCoveragePanel .coverage-donut-center strong { font-size: 25px; }
+    #visitCoveragePanel .coverage-overview-stats { width: 100%; flex: 0 0 auto; }
+    #visitCoveragePanel .coverage-total-count {
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 21px;
+      white-space: normal;
+      line-height: 1.2;
+    }
+    #visitCoveragePanel .coverage-total-count span { display: block; margin-top: 4px; font-size: 10px; }
+    #visitCoveragePanel .coverage-stat-line {
+      white-space: normal;
+      gap: 7px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(205,220,232,.7);
+      font-size: 10px;
+    }
+    #visitCoveragePanel .coverage-stat-line strong { font-size: 12px; }
+    #visitCoveragePanel .coverage-total-progress { width: 100%; margin-top: auto; }
+    #visitCoveragePanel .coverage-total-progress .coverage-track { height: 7px; margin-top: 0; }
+    #visitCoveragePanel .coverage-total-progress > span {
+      display: block; margin-top: 6px; text-align: center;
+      color: #718096; font-size: 9px; font-weight: 700;
+    }
+    @media (max-width: 1050px) and (min-width: 761px) {
+      #visitCoveragePanel .coverage-breakdown { grid-template-columns: minmax(0,1fr) minmax(165px,.72fr); gap: 9px; }
+      #visitCoveragePanel .coverage-overview { padding: 11px 9px; }
+      #visitCoveragePanel .coverage-donut { flex-basis: 112px; width: 112px; height: 112px; }
+    }
+    @media (max-width: 760px) {
+      #visitCoveragePanel .coverage-breakdown { grid-template-columns: 1fr; }
+      #visitCoveragePanel .coverage-overview { order: -1; }
+      #visitCoveragePanel .coverage-unit-list { display: grid; grid-template-columns: 1fr; }
+    }
+</style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
     window.__steerStartupWatchdog = window.setTimeout(function () {
@@ -1774,23 +1907,9 @@
         };
       });
 
-      let html = '<div class="coverage-overview">' +
-        '<div class="coverage-donut" role="img" aria-label="Cakupan seluruh unit ' + totalPercent.toFixed(1) + ' persen">' +
-          '<svg viewBox="0 0 100 100" aria-hidden="true">' +
-            '<defs><linearGradient id="coverageDonutGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#29ABE0"></stop><stop offset="100%" stop-color="#058743"></stop></linearGradient></defs>' +
-            '<circle class="coverage-donut-track" cx="50" cy="50" r="43"></circle>' +
-            '<circle class="coverage-donut-value" cx="50" cy="50" r="43" stroke-dasharray="' + dash.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
-          '</svg>' +
-          '<div class="coverage-donut-center"><strong>' + totalPercent.toFixed(1) + '%</strong><span>Coverage</span></div>' +
-        '</div>' +
-        '<div class="coverage-overview-stats">' +
-          '<div class="coverage-total-label">TOTAL SELURUH UNIT</div>' +
-          '<div class="coverage-total-count">' + formatNumber(visitedTotal) + '<span> / ' + formatNumber(masterTotal) + ' customer</span></div>' +
-          '<div class="coverage-stat-line"><i class="coverage-stat-dot visited"></i><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
-          '<div class="coverage-stat-line"><i class="coverage-stat-dot remaining"></i><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="coverage-unit-list">';
+      let html = '<div class="coverage-units-column">' +
+        '<div class="coverage-column-heading"><span>CAKUPAN PER UNIT</span><small>' + formatNumber(unitOrder.length) + ' unit usaha</small></div>' +
+        '<div class="coverage-unit-list">';
       unitOrder.forEach(function (definition) {
         const unit = units[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
         const visited = Number(unit.visited || 0);
@@ -1799,11 +1918,28 @@
         const percent = Math.max(0, Math.min(100, Number(unit.coveragePercent || 0)));
         html += '<div class="coverage-unit-row ' + definition.tone + '">' +
           '<div class="coverage-unit-card-head"><div class="coverage-unit-ident"><strong>' + escapeHtml(definition.short) + '</strong><span>' + escapeHtml(definition.label) + '</span></div><strong class="coverage-unit-percent">' + percent.toFixed(1) + '%</strong></div>' +
-          '<div class="coverage-unit-progress-meta"><span>' + formatNumber(visited) + ' / ' + formatNumber(total) + ' customer</span><span>' + formatNumber(remaining) + ' belum</span></div>' +
+          '<div class="coverage-unit-progress-meta"><span><b>' + formatNumber(visited) + '</b> / ' + formatNumber(total) + ' dikunjungi</span><span>' + formatNumber(remaining) + ' belum</span></div>' +
           '<div class="coverage-track"><div class="coverage-fill" style="width:' + percent + '%"></div></div>' +
         '</div>';
       });
-      html += '</div>';
+      html += '</div></div>' +
+        '<div class="coverage-overview">' +
+          '<div class="coverage-overview-topline"><span>RINGKASAN TOTAL</span><i></i></div>' +
+          '<div class="coverage-donut" role="img" aria-label="Cakupan seluruh unit ' + totalPercent.toFixed(1) + ' persen">' +
+            '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+              '<defs><linearGradient id="coverageDonutGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#29ABE0"></stop><stop offset="100%" stop-color="#058743"></stop></linearGradient></defs>' +
+              '<circle class="coverage-donut-track" cx="50" cy="50" r="43"></circle>' +
+              '<circle class="coverage-donut-value" cx="50" cy="50" r="43" stroke-dasharray="' + dash.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
+            '</svg>' +
+            '<div class="coverage-donut-center"><strong>' + totalPercent.toFixed(1) + '%</strong><span>Coverage</span></div>' +
+          '</div>' +
+          '<div class="coverage-overview-stats">' +
+            '<div class="coverage-total-count">' + formatNumber(visitedTotal) + '<span> / ' + formatNumber(masterTotal) + ' customer</span></div>' +
+            '<div class="coverage-stat-line"><i class="coverage-stat-dot visited"></i><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
+            '<div class="coverage-stat-line"><i class="coverage-stat-dot remaining"></i><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
+          '</div>' +
+          '<div class="coverage-total-progress"><div class="coverage-track"><div class="coverage-fill" style="width:' + totalPercent + '%"></div></div><span>' + totalPercent.toFixed(1) + '% dari Customer Master</span></div>' +
+        '</div>';
       container.innerHTML = html;
     }
 
