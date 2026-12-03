@@ -200,7 +200,24 @@
           totalVisits: allTimeTotalVisits,
           remainingCustomers: Math.max(0, customers.length - allTimeVisitedCustomers),
           coveragePercent: customers.length ? Number((allTimeVisitedCustomers / customers.length * 100).toFixed(1)) : 0,
-          unmatchedVisitedCustomers: 0
+          unmatchedVisitedCustomers: 0,
+          unitBreakdown: (function () {
+            const result = {};
+            ['FSDA', 'FBLJ'].forEach(function (unitCode) {
+              const unitCustomers = customers.filter(function (customer) { return customer.unit === unitCode; });
+              const visited = unitCustomers.filter(function (customer) {
+                return allTimeVisitCounts.has(customerKey(customer.customerCode, customer.unit));
+              }).length;
+              const total = unitCustomers.length;
+              result[unitCode] = {
+                visited: visited,
+                total: total,
+                remaining: Math.max(0, total - visited),
+                coveragePercent: total ? Number((visited / total * 100).toFixed(1)) : 0
+              };
+            });
+            return result;
+          })()
         }
       };
     });
