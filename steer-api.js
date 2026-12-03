@@ -191,6 +191,9 @@
         customersWithoutGps: invalidGpsVisits.length,
         validGpsVisitCount: validGpsVisits.length,
         invalidGpsVisitCount: invalidGpsVisits.length,
+        customersWithoutCoordinates: markers.filter(function (marker) {
+          return !validCoordinate({ lat: marker.lat, lng: marker.lng });
+        }).length,
         coverage: {
           totalCustomers: customers.length,
           visitedCustomers: allTimeVisitedCustomers,
