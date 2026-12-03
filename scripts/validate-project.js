@@ -184,6 +184,55 @@ if (backend && geocoder) {
   }
 }
 
+if (backend) {
+  const privateHelpers = [
+    'getDashboardData_',
+    'getAcknowledgementSummarySegmentData_',
+    'getStatusSummarySegmentData_',
+    'diagnoseSource_',
+    'diagnoseJsonCache_',
+    'rebuildJsonCache_',
+    'syncSourceToJsonCacheAdmin_',
+    'getCustomerHistory_'
+  ];
+  const missingPrivateHelpers = privateHelpers.filter((name) =>
+    !new RegExp('function\\s+' + name + '\\s*\\(').test(backend)
+  );
+  const exposedHelpers = [
+    'getDashboardData',
+    'getAcknowledgementSummarySegmentData',
+    'getStatusSummarySegmentData',
+    'diagnoseSource',
+    'diagnoseJsonCache',
+    'rebuildJsonCache',
+    'syncSourceToJsonCache',
+    'getCustomerHistory'
+  ].filter((name) => new RegExp('function\\s+' + name + '\\s*\\(').test(backend));
+  if (missingPrivateHelpers.length || exposedHelpers.length) {
+    fail('Apps Script client-callable surface', 'Missing private helpers: ' +
+      missingPrivateHelpers.join(', ') + '; still publicly exposed: ' + exposedHelpers.join(', '));
+  } else {
+    pass('Apps Script maintenance and legacy helpers are private from google.script.run');
+  }
+
+  if (!backend.includes("if (message.indexOf('Data pelanggan tidak ditemukan:') !== 0) throw error;")) {
+    fail('Customer profile error propagation', 'Unexpected Drive/cache errors must not be silently treated as an unvisited customer.');
+  } else {
+    pass('Customer profile preserves non-not-found backend errors');
+  }
+}
+
+if (backend && geocoder) {
+  if (!geocoder.includes('LockService.getScriptLock()') ||
+      geocoder.includes('LockService.getDocumentLock()') ||
+      !geocoder.includes('sheet.getRange(row, cols.latitude, 1, 2).setValues') ||
+      geocoder.includes('const updatedValues = sheet.getRange')) {
+    fail('Geocoder concurrency and I/O contract', 'Geocoder must share the dashboard script lock, batch adjacent coordinate writes, and avoid a second full-sheet scan.');
+  } else {
+    pass('Geocoder serialization, batched coordinate writes and single-scan processing');
+  }
+}
+
 if (backend && html) {
   const endpoints = [
     'getDashboardBootstrap',
