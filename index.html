@@ -698,9 +698,9 @@
       document.getElementById('mapSubtitle').textContent = mappable.length + ' marker ber-GPS · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi' + (noGpsVisible ? ' · ' + noGpsVisible + ' tanpa GPS' : '') + ' · ' + mapMonthLabel;
       const warning = document.getElementById('gpsWarning');
       const mapData = latestDashboardData ? (latestDashboardData.map || latestDashboardData.kpi || {}) : {};
-      const noGps = mapData.customersWithoutGps || 0;
+      const noGps = mapData.customersWithoutCoordinates || 0;
       warning.style.display = noGps > 0 ? 'block' : 'none';
-      warning.textContent = noGps > 0 ? noGps + ' customer master belum memiliki koordinat GPS valid. Mereka tetap masuk coverage, tetapi belum dapat ditampilkan sebagai marker.' : '';
+      warning.textContent = noGps > 0 ? noGps + ' customer master belum memiliki koordinat peta yang valid. Mereka tetap masuk coverage, tetapi belum dapat ditampilkan sebagai marker.' : '';
 
       if (bounds.length === 1) map.setView(bounds[0], 13);
       else if (bounds.length > 1) map.fitBounds(bounds, { padding: [25, 25], maxZoom: 13 });
