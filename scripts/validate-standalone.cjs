@@ -144,6 +144,11 @@ async function main() {
   }));
   vm.runInContext(apiSource, duplicateContext, { filename: 'steer-api-duplicate.js' });
   const duplicateApi = duplicateWindow.STEER_API;
+  const duplicateMap = await duplicateApi.getMapSegmentData({ month: 'ALL' });
+  const originalMarker = duplicateMap.markers.find(m => m.customerCode === originalCustomer.customerCode && m.unit === originalCustomer.unit);
+  const duplicateMarker = duplicateMap.markers.find(m => m.customerCode === originalCustomer.customerCode && m.unit === 'DUPLICATE_UNIT');
+  assert.equal(originalMarker.visitCount, originalCustomer.visitCount);
+  assert.equal(duplicateMarker.visitCount, 1, 'all-time map counts must be isolated by customer code + unit');
   const originalProfile = await duplicateApi.getCustomerProfileByMarker(originalCustomer.customerCode, originalCustomer.unit);
   const duplicateProfile = await duplicateApi.getCustomerProfileByMarker(originalCustomer.customerCode, 'DUPLICATE_UNIT');
   assert.equal(originalProfile.historyCount, originalCustomer.visitCount, 'customer history must be isolated by customer code + unit');
