@@ -95,7 +95,7 @@ async function main() {
   const expectedCodes = new Set(expectedFiltered.map(v => v.customerCode));
   assert.ok(filteredList.customers.every(c => expectedCodes.has(c.customerCode)), 'summary drill-down must only contain matching customers');
 
-  const visited = window.STEER_MOCK_DATA.customers.find(c => c.visitCount > 0);
+  const visited = window.STEER_MOCK_DATA.customers.find(c => c.visitCount > 0 && c.customerCode !== fallbackCustomer.customerCode);
   const visitedProfile = await api.getCustomerProfileByMarker(visited.customerCode, visited.unit);
   assert.equal(visitedProfile.unvisited, false);
   assert.equal(visitedProfile.historyCount, visited.visitCount);
