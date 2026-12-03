@@ -4,7 +4,7 @@
   <base target="_self">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>STEER Customer Visit Dashboard — Standalone</title>
+  <title>STEER Database</title>
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
@@ -69,8 +69,10 @@
     #map { height: 470px; width: 100%; border-radius: 10px; background: #E9EEF1; border: 1px solid var(--line); z-index: 1; }
     .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
     .map-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-    .map-tools .filter-field { min-width: 145px; }
-    .map-tools select { width: 100%; min-width: 145px; height: 32px; font-size: 11px; }
+    .map-tools .filter-field { min-width: 112px; }
+    .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 7px; font-size: 10px; }
+    .map-tools .map-dimension-filter { flex: 0 1 132px; min-width: 112px; }
+    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; }
     .map-tools .search-wrap { width: 190px; }
     .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; margin-top: 11px; min-height: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; color: #596273; font-size: 10px; }
@@ -219,7 +221,7 @@
       <div class="brand">
         <div class="brand-mark">CV</div>
         <div>
-          <h1>Customer Visit Dashboard</h1>
+          <h1>STEER Database</h1>
           <div class="subtitle">Customer coverage, visit activity & collection intelligence</div>
         </div>
       </div>
@@ -246,13 +248,10 @@
             <div class="filter-field">
               <select id="mapMonthFilter" data-prefix="Bulan" aria-label="Bulan"><option value="ALL">Bulan : ALL</option></select>
             </div>
-            <div class="filter-field">
-              <select id="mapColorBy" aria-label="Warna marker berdasarkan">
-                <option value="unit">Unit Usaha</option>
-                <option value="acknowledgement">Pengakuan</option>
-                <option value="customerStatus">Status Pelanggan</option>
-              </select>
-            </div>
+            <div class="filter-field map-dimension-filter"><select id="mapUnitFilter" aria-label="Filter Unit Usaha"><option value="ALL">Unit: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapAcknowledgementFilter" aria-label="Filter Pengakuan"><option value="ALL">Pengakuan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapCustomerStatusFilter" aria-label="Filter Status Pelanggan"><option value="ALL">Status Pelanggan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapVisitStatusFilter" aria-label="Filter Status Kunjungan"><option value="ALL">Status Kunjungan: ALL</option></select></div>
             <div class="filter-field search-wrap">
               <span class="search-icon">⌕</span><input id="searchCustomer" type="search" placeholder="Cari pelanggan (kode / nama)" aria-label="Cari pelanggan">
             </div>
@@ -387,8 +386,10 @@
         }
       });
 
-      document.getElementById('mapColorBy').addEventListener('change', function () {
-        if (latestDashboardData) renderMap((latestDashboardData.map || {}).markers || latestDashboardData.markers || []);
+      ['mapUnitFilter', 'mapAcknowledgementFilter', 'mapCustomerStatusFilter', 'mapVisitStatusFilter'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () {
+          if (latestDashboardData) renderMap((latestDashboardData.map || {}).markers || latestDashboardData.markers || []);
+        });
       });
       let mapSearchTimer = null;
       document.getElementById('searchCustomer').addEventListener('input', function () {
@@ -415,7 +416,6 @@
       return {
         map: {
           month: valueOf('mapMonthFilter'),
-          colorBy: valueOf('mapColorBy')
         },
         chart: {
           month: valueOf('chartMonthFilter'),
@@ -434,7 +434,7 @@
 
     function setDashboardControlsEnabled(enabled) {
       [
-        'mapMonthFilter', 'mapColorBy', 'searchCustomer',
+        'mapMonthFilter', 'mapUnitFilter', 'mapAcknowledgementFilter', 'mapCustomerStatusFilter', 'mapVisitStatusFilter', 'searchCustomer',
         'chartMonthFilter', 'chartUnitFilter',
         'summaryMonthFilter'
       ].forEach(function (id) {
@@ -501,8 +501,7 @@
       hideError();
       try {
         const data = await window.STEER_API.getMapSegmentData({
-          month: valueOf('mapMonthFilter'),
-          colorBy: valueOf('mapColorBy')
+          month: valueOf('mapMonthFilter')
         });
         if (version !== segmentRequestVersion.map) return;
         setSegmentBusy('mapPanel', false);
@@ -615,17 +614,49 @@
       document.getElementById('kpiNoGps').textContent = formatNumber(kpi.customersWithoutGps || 0);
     }
 
+    function populateMapDimensionFilters(markers) {
+      const definitions = [
+        ['mapUnitFilter', 'unit', 'Unit'],
+        ['mapAcknowledgementFilter', 'acknowledgement', 'Pengakuan'],
+        ['mapCustomerStatusFilter', 'customerStatus', 'Status Pelanggan'],
+        ['mapVisitStatusFilter', 'visitStatus', 'Status Kunjungan']
+      ];
+      definitions.forEach(function (definition) {
+        const id = definition[0], key = definition[1], label = definition[2];
+        const select = document.getElementById(id);
+        const current = select.value || 'ALL';
+        const values = unique(markers.map(function (marker) {
+          if (key === 'visitStatus') return marker.visitStatus || (marker.isVisitedInFilter === false ? 'Belum dikunjungi' : '');
+          return marker[key];
+        })).map(String).sort();
+        const items = [{ value: 'ALL', label: 'ALL' }].concat(values.map(function (value) { return { value: value, label: value }; }));
+        setSelectOptions(id, items, current);
+        select.options[0].textContent = label + ': ALL';
+      });
+    }
+
     function renderMap(markers) {
       if (!map || !markerLayer) return;
       markerLayer.clearLayers();
+      populateMapDimensionFilters(markers);
       const query = (document.getElementById('searchCustomer').value || '').toLowerCase().trim();
-      const colorBy = document.getElementById('mapColorBy').value;
+      const filters = {
+        unit: valueOf('mapUnitFilter'),
+        acknowledgement: valueOf('mapAcknowledgementFilter'),
+        customerStatus: valueOf('mapCustomerStatusFilter'),
+        visitStatus: valueOf('mapVisitStatusFilter')
+      };
       const visible = markers.filter(function (m) {
+        if (filters.unit !== 'ALL' && String(m.unit || '') !== filters.unit) return false;
+        if (filters.acknowledgement !== 'ALL' && String(m.acknowledgement || '') !== filters.acknowledgement) return false;
+        if (filters.customerStatus !== 'ALL' && String(m.customerStatus || '') !== filters.customerStatus) return false;
+        if (filters.visitStatus !== 'ALL' && String(m.visitStatus || (m.isVisitedInFilter === false ? 'Belum dikunjungi' : '')) !== filters.visitStatus) return false;
         if (!query) return true;
         return String(m.customerCode || '').toLowerCase().includes(query) || String(m.customerName || '').toLowerCase().includes(query);
       });
       allMarkers = visible;
       const mappable = visible.filter(function (m) { return typeof m.lat === 'number' && typeof m.lng === 'number'; });
+      const colorBy = 'unit';
       const categoryValues = unique(mappable.map(function (m) { return markerCategory(m, colorBy); })).sort();
       const categoryColors = makeCategoryColors(categoryValues, colorBy);
       const bounds = [];
