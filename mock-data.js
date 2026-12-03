@@ -101,8 +101,22 @@
       customerStatus:{active:customers.filter(c=>c.customerStatus==='Active').length,
         badDebt:customers.filter(c=>c.customerStatus==='Bad Debt').length,unknown:0}},
     trend,
-    summary:{rows,total:{totalCustomers:customers.length,totalVisits:visits.length,
-      mengakui:visits.filter(v=>v.acknowledgement==='Mengakui').length,
-      tidakMengakui:visits.filter(v=>v.acknowledgement==='Tidak Mengakui').length}}
+    summary:{
+      categories:['Mengakui','Tidak Bertemu','Tidak Mengakui'],
+      units:units.map(unit=>{
+        const unitCustomers=customers.filter(c=>c.unit===unit);
+        const statuses=['Active','Bad Debt'].map(status=>{
+          const group=unitCustomers.filter(c=>c.customerStatus===status);
+          const groupVisits=visits.filter(v=>v.unit===unit&&v.customerStatus===status);
+          const categories={
+            'Mengakui':groupVisits.filter(v=>v.acknowledgement==='Mengakui').length,
+            'Tidak Bertemu':0,
+            'Tidak Mengakui':groupVisits.filter(v=>v.acknowledgement==='Tidak Mengakui').length
+          };
+          return {status,categories,total:Object.values(categories).reduce((a,b)=>a+b,0)};
+        });
+        return {unit,statuses,total:statuses.reduce((a,b)=>a+b.total,0)};
+      })
+    }
   };
 })();
