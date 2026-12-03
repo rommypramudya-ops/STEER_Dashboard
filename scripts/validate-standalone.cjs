@@ -56,14 +56,25 @@ async function main() {
   assert.equal(allMap.markers.length, 1000);
   assert.equal(allMap.coverage.totalCustomers, 1000);
   assert.equal(allMap.coverage.visitedCustomers, 350);
-  assert.deepEqual(Object.keys(allMap.coverage.unitBreakdown).sort(), ['FBLJ', 'FSDA']);
-  ['FSDA', 'FBLJ'].forEach(function (unitCode) {
+  const expectedUnitCodes = Array.from(new Set(window.STEER_MOCK_DATA.customers.map(c => c.unit))).sort();
+  assert.deepEqual(Object.keys(allMap.coverage.unitBreakdown).sort(), expectedUnitCodes,
+    'coverage must include every unit represented in customer master');
+  let coverageMasterTotal = 0;
+  let coverageVisitedTotal = 0;
+  expectedUnitCodes.forEach(function (unitCode) {
     const unit = allMap.coverage.unitBreakdown[unitCode];
     const masterCount = window.STEER_MOCK_DATA.customers.filter(c => c.unit === unitCode).length;
     const visitedCount = new Set(window.STEER_MOCK_DATA.visits.filter(v => v.unit === unitCode).map(v => v.customerCode)).size;
     assert.equal(unit.total, masterCount, unitCode + ' coverage denominator must use customer master');
     assert.equal(unit.visited, visitedCount, unitCode + ' coverage numerator must use unique visited customers');
+    assert.equal(unit.remaining, masterCount - visitedCount, unitCode + ' remaining customers must reconcile');
+    coverageMasterTotal += unit.total;
+    coverageVisitedTotal += unit.visited;
   });
+  assert.equal(coverageMasterTotal, allMap.coverage.totalCustomers,
+    'sum of unit master totals must reconcile to overall customer master');
+  assert.equal(coverageVisitedTotal, allMap.coverage.visitedCustomers,
+    'sum of unit visited customers must reconcile to overall unique visited customers');
   assert.equal(allMap.totalVisits, 500);
   const expectedValidGpsVisits = window.STEER_MOCK_DATA.visits.filter(v => {
     const p = v.visitCoordinates;
