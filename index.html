@@ -58,6 +58,9 @@
     .search-icon { position: absolute; top: 10px; left: 11px; color: #8A93A3; font-size: 14px; }
     .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
     .kpi { padding: 15px 16px; min-height: 91px; }
+    .kpi-clickable { cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+    .kpi-clickable:hover { border-color: var(--green); transform: translateY(-1px); }
+    .kpi-clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     .kpi-label { color: var(--muted); font-size: 11px; font-weight: 600; }
     .kpi-value { margin-top: 7px; color: var(--navy); font-size: 25px; font-weight: 800; letter-spacing: -.8px; }
     .kpi-note { margin-top: 3px; color: #9299A6; font-size: 10px; }
