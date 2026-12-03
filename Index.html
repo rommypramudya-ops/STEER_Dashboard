@@ -68,15 +68,20 @@
     .map-panel, .detail-panel { padding: 15px; min-width: 0; }
     #map { height: 470px; width: 100%; border-radius: 10px; background: #E9EEF1; border: 1px solid var(--line); z-index: 1; }
     .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
-    .map-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-    .map-tools .filter-field { min-width: 112px; }
-    .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 7px; font-size: 10px; }
-    .map-tools .map-dimension-filter { flex: 1 1 158px; min-width: 150px; }
-    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; font-size: 11px; padding: 0 9px; }
+    .map-tools { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+    .map-tools .filter-field { flex: 0 0 auto; min-width: 0; }
+    .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 6px; font-size: 10px; white-space: nowrap; }
+    .map-tools .map-dimension-filter { flex: 0 0 auto; }
+    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; font-size: 10px; padding: 0 7px; }
+    .map-tools .map-dimension-filter:nth-child(2) { width: 78px; }
+    .map-tools .map-dimension-filter:nth-child(3) { width: 100px; }
+    .map-tools .map-dimension-filter:nth-child(4) { width: 122px; }
+    .map-tools .map-dimension-filter:nth-child(5) { width: 116px; }
+    .map-tools > .filter-field:first-child { width: 78px; }
     .kpi-clickable { cursor: pointer; transition: border-color .15s, transform .15s; }
     .kpi-clickable:hover { border-color: var(--blue); transform: translateY(-1px); }
     .kpi-clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-    .map-tools .search-wrap { width: 190px; }
+    .map-tools .search-wrap { flex: 1 0 180px; width: 180px; min-width: 180px; }
     .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; margin-top: 11px; min-height: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; color: #596273; font-size: 10px; }
     .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
@@ -199,7 +204,6 @@
     @media (max-width: 420px) {
       .kpi-value { font-size: 22px; }
       .map-tools { width: 100%; }
-      .map-tools .filter-field, .map-tools .search-wrap { flex: 1 1 100%; width: 100%; }
     }
   </style>
 </head>
