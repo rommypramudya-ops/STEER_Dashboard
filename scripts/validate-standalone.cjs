@@ -19,8 +19,8 @@ async function main() {
     .filter(function (visit) { return visit.customerCode === fallbackCustomer.customerCode; })
     .sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId)); });
   const latestVisitWithoutGps = fallbackCustomerVisits[0];
-  const expectedFallbackGpsVisit = fallbackCustomerVisits.find(function (visit) { return !!visit.visitCoordinates; });
   latestVisitWithoutGps.visitCoordinates = null;
+  const expectedFallbackGpsVisit = fallbackCustomerVisits.find(function (visit) { return !!visit.visitCoordinates; });
   vm.runInContext(apiSource, context, { filename: 'steer-api.js' });
   const api = window.STEER_API;
   assert.ok(api, 'STEER_API must be initialized');
