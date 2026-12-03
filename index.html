@@ -1932,6 +1932,145 @@
       #chartPanel .dual-chart-card {transition:none;}
     }
 
+
+    /* Dark-mode contrast pass: lift all dashboard text without changing map marker colours. */
+    :root[data-theme="dark"] {
+      --ink:#F0F6FC;
+      --muted:#B8C8D8;
+      --line:rgba(170,198,220,.24);
+    }
+    :root[data-theme="dark"] h1,
+    :root[data-theme="dark"] .section-title,
+    :root[data-theme="dark"] .kpi-value,
+    :root[data-theme="dark"] .customer-name,
+    :root[data-theme="dark"] .customer-modal-title,
+    :root[data-theme="dark"] .coverage-unit-heading,
+    :root[data-theme="dark"] .coverage-grand-heading,
+    :root[data-theme="dark"] .coverage-unit-metrics strong,
+    :root[data-theme="dark"] .coverage-grand-metrics strong,
+    :root[data-theme="dark"] .history-heading strong,
+    :root[data-theme="dark"] .visit-date,
+    :root[data-theme="dark"] .dual-chart-title,
+    :root[data-theme="dark"] #visitSummaryPanel .unit-label,
+    :root[data-theme="dark"] #visitSummaryPanel .row-total-value {
+      color:#F0F6FC !important;
+    }
+    :root[data-theme="dark"] .subtitle,
+    :root[data-theme="dark"] .section-note,
+    :root[data-theme="dark"] .kpi-label,
+    :root[data-theme="dark"] .kpi-note,
+    :root[data-theme="dark"] .summary-coverage-note,
+    :root[data-theme="dark"] .coverage-unit-metrics span,
+    :root[data-theme="dark"] .coverage-grand-metrics span,
+    :root[data-theme="dark"] .coverage-column-heading,
+    :root[data-theme="dark"] .coverage-overview-topline,
+    :root[data-theme="dark"] .coverage-total-label,
+    :root[data-theme="dark"] .coverage-total-count span,
+    :root[data-theme="dark"] .coverage-stat-line,
+    :root[data-theme="dark"] .coverage-unit-progress-meta,
+    :root[data-theme="dark"] .coverage-unit-foot,
+    :root[data-theme="dark"] .coverage-total-progress > span,
+    :root[data-theme="dark"] .footer,
+    :root[data-theme="dark"] .history-count,
+    :root[data-theme="dark"] .visit-detail,
+    :root[data-theme="dark"] .customer-meta,
+    :root[data-theme="dark"] .profile-cell label,
+    :root[data-theme="dark"] .customer-modal-code,
+    :root[data-theme="dark"] .customer-modal-subtitle,
+    :root[data-theme="dark"] .customer-modal-count,
+    :root[data-theme="dark"] .empty-state {
+      color:#B8C8D8 !important;
+    }
+    :root[data-theme="dark"] .visit-detail b,
+    :root[data-theme="dark"] .profile-cell div,
+    :root[data-theme="dark"] .customer-modal-name,
+    :root[data-theme="dark"] .coverage-stat-line strong,
+    :root[data-theme="dark"] .coverage-unit-progress-meta b {
+      color:#EAF3FB !important;
+    }
+    :root[data-theme="dark"] .visit-unit { color:#79D6A1 !important; }
+    :root[data-theme="dark"] .customer-code { color:#72D5F5 !important; }
+    :root[data-theme="dark"] .legend-item {
+      color:#D0DCE8;
+      background:rgba(17,39,57,.72);
+      border-color:rgba(150,181,205,.2);
+    }
+    :root[data-theme="dark"] .pill {
+      color:#D9E6F1;
+      background:rgba(174,199,219,.11);
+      border-color:rgba(174,199,219,.18);
+    }
+    :root[data-theme="dark"] .pill.green { color:#A8E8BF; background:rgba(5,135,67,.2); }
+    :root[data-theme="dark"] .pill.blue { color:#A4E3FA; background:rgba(41,171,224,.18); }
+    :root[data-theme="dark"] .pill.yellow { color:#FFD58A; background:rgba(251,170,27,.17); }
+    :root[data-theme="dark"] .profile-cell {
+      border-color:rgba(150,181,205,.17);
+      background:rgba(255,255,255,.055);
+    }
+    :root[data-theme="dark"] .coverage-unit-ident strong,
+    :root[data-theme="dark"] .coverage-unit-progress-meta strong { color:#9DE5FF !important; }
+    :root[data-theme="dark"] .coverage-unit-row.green .coverage-unit-progress-meta strong { color:#B9ED91 !important; }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-stat-line {
+      color:#C8D7E5 !important;
+      background:rgba(255,255,255,.055);
+      border-color:rgba(165,194,215,.18);
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-stat-line strong { color:#F0F7FD !important; }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-count { color:#8DDEFA !important; }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix thead th { color:#D6E8F6 !important; }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tbody td { color:#DCE7F1 !important; }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix td.unit-label { color:#BDEAFF !important; }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .status-name-text {
+      color:#F1F6FC !important;
+      background:color-mix(in srgb,var(--status-tone) 30%,#10283A);
+      border:1px solid color-mix(in srgb,var(--status-tone) 48%,transparent);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn {
+      color:color-mix(in srgb,var(--category-tone,#72D5F5) 42%,#FFFFFF) !important;
+      background:color-mix(in srgb,var(--category-tone,#29ABE0) 22%,#10283A);
+      border:1px solid color-mix(in srgb,var(--category-tone,#29ABE0) 30%,transparent);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn:disabled {
+      color:#8296A9 !important;
+      background:rgba(255,255,255,.035);
+      border-color:transparent;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tr.table-total td { color:#E9F8EE !important; }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .grand-total-value { color:#FFFFFF !important; }
+    :root[data-theme="dark"] .summary-count-btn:disabled { color:#8296A9 !important; }
+    :root[data-theme="dark"] .empty-icon {
+      color:#B8C8D8 !important;
+      border-color:rgba(150,181,205,.18);
+    }
+    :root[data-theme="dark"] .location-difference {
+      color:#FFE0A6;background:rgba(153,99,17,.18);border-color:rgba(245,184,83,.25);
+    }
+    :root[data-theme="dark"] .customer-modal-empty { color:#B8C8D8; }
+    :root[data-theme="dark"] .customer-modal-item:hover,
+    :root[data-theme="dark"] .customer-modal-item:focus-visible { background:rgba(41,171,224,.14); }
+    :root[data-theme="dark"] .refresh-btn:hover,
+    :root[data-theme="dark"] .customer-modal-close:hover,
+    :root[data-theme="dark"] .customer-modal-retry:hover {
+      color:#FFFFFF;background:rgba(41,171,224,.18);border-color:rgba(90,197,235,.45);
+    }
+    :root[data-theme="dark"] .map-tools .map-dimension-filter select,
+    :root[data-theme="dark"] .map-tools select,
+    :root[data-theme="dark"] .map-tools input,
+    :root[data-theme="dark"] .segment-controls select {
+      color:#EAF3FB;background:rgba(15,36,54,.9);border-color:rgba(150,181,205,.3);
+    }
+    :root[data-theme="dark"] .search-icon { color:#A9BDCF; }
+    :root[data-theme="dark"] .loading { background:rgba(5,14,24,.78); }
+    :root[data-theme="dark"] .loading-card {
+      color:#EDF6FD;background:rgba(17,39,58,.96);border-color:rgba(150,181,205,.25);
+    }
+    :root[data-theme="dark"] .error-banner {
+      color:#FFD5D5;background:rgba(105,30,35,.45);border-color:rgba(245,130,130,.3);
+    }
+    :root[data-theme="dark"] .warning {
+      color:#FFE0A6;background:rgba(133,85,15,.22);border-color:rgba(245,184,83,.28);
+    }
+
 </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
