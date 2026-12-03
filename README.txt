@@ -107,7 +107,7 @@ DATA RULES / LIMITATIONS
 ------------------------
 - Incremental sync assumes source rows are appended at the bottom. Edits to old rows, deletions, inserting rows in the middle, or changing historical visit dates are not automatically detected. Run rebuildJsonCache_() after such corrections.
 - Maintenance helpers ending in `_` are intentionally private from `google.script.run`; run them only from the Apps Script editor when needed.
-- The first build into this configured Drive folder is a full extraction because it creates schema version 2 caches. This project uses normalization version 3; when upgrading from the earlier project, the next Refresh automatically performs one full rebuild in place so existing GPS and receivable values are normalized without creating duplicate JSON files.
+- The first build into this configured Drive folder is a full extraction because it creates schema version 2 caches. This project currently uses normalization version 7; when the stored cache has an older normalization version, the next Refresh automatically performs a full rebuild in place so existing GPS and receivable values are normalized without creating duplicate JSON files.
 - The all-history map needs one CUSTOMER_MAP JSON per month to merge the latest customer position. It does not open SOURCE_VISITS or the summary JSONs.
 - Customer history reads only the JSON shards belonging to the selected customer.
 - Folder/file permissions follow the Google account executing the Web App. Restrict Web App access because the data includes customer names, GPS coordinates and receivable values.
