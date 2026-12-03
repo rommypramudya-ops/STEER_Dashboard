@@ -76,8 +76,10 @@ async function main() {
     const monthMap = await api.getMapSegmentData({ month: month });
     const monthVisits = window.STEER_MOCK_DATA.visits.filter(v => v.visitDate.slice(0, 7) === month);
     const monthUnique = new Set(monthVisits.map(v => v.customerCode)).size;
-    assert.equal(monthMap.totalVisits, monthVisits.length, 'monthly map count must respect month filter');
-    assert.equal(monthMap.coverage.visitedCustomers, monthUnique, 'monthly coverage must count unique visited customers');
+    assert.equal(monthMap.period.totalVisits, monthVisits.length, 'monthly map period count must respect month filter');
+    assert.equal(monthMap.period.visitedCustomers, monthUnique, 'monthly map period must count unique visited customers');
+    assert.equal(monthMap.totalVisits, 500, 'headline total visits must remain all-time when map month changes');
+    assert.equal(monthMap.coverage.visitedCustomers, 350, 'headline customer coverage must remain all-time when map month changes');
     monthVisitTotal += monthMap.totalVisits;
     const trend = await api.getMonthlyVisitTrendSegmentData({ month: month, unit: 'ALL' });
     const chartTotal = trend.status.datasets.reduce((sum, series) => sum + series.data.reduce((a, b) => a + b, 0), 0);
