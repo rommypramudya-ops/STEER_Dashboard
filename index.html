@@ -313,110 +313,9 @@
   <script src="./mock-data.js"></script>
 
   
-<script>
-/*
- * STEER standalone adapter.
- * Development-only mock data. No Google Apps Script dependency.
- * Replace this adapter with the Supabase API layer in the next migration phase.
- */
-(function () {
-  const dataset = window.STEER_MOCK_DATA;
-  const sampleCustomer = dataset.customers[0];
-  const markers = dataset.markers;
+<script src="./steer-api.js"></script>
 
-  function chain(method) {
-    const api = {
-      withSuccessHandler(fn) { api.success = fn; return api; },
-      withFailureHandler(fn) { api.failure = fn; return api; }
-    };
-    setTimeout(function () {
-      try {
-        const result = method();
-        if (api.success) api.success(result);
-      } catch (err) {
-        if (api.failure) api.failure(err);
-      }
-    }, 40);
-    return api;
-  }
 
-  function bootstrap() {
-    return {
-      meta: {
-        spreadsheetName: 'Standalone Demo Dataset',
-        sheetName: '1,000 customers / 500 visits',
-        headerRow: 1,
-        cachedMonthlyFiles: 3,
-        lastSyncedAt: new Date().toISOString(),
-        sync: null
-      },
-      options: dataset.options,
-      filters: {
-        map: { month: 'ALL', colorBy: 'acknowledgement' },
-        chart: { month: 'ALL', unit: 'ALL' },
-        visitSummary: { month: 'ALL' }
-      }
-    };
-  }
-
-  function mapData() { return dataset.mapSummary; }
-
-  function profile(code) {
-    const customer = dataset.customers.find(c => c.customerCode === code) || dataset.customers[0];
-    const history = dataset.visits.filter(v => v.customerCode === customer.customerCode)
-      .sort((a,b) => b.visitDate.localeCompare(a.visitDate));
-    return {
-      customer: Object.assign({}, customer, {
-        locationSource: history.length ? 'Visit GPS' : 'Customer Master'
-      }),
-      history: history,
-      totalVisits: history.length,
-      unvisited: history.length === 0,
-      profileSource: history.length ? 'Visit History' : 'Customer Master'
-    };
-  }
-
-  function trend() { return dataset.trend; }
-  function summary() { return dataset.summary; }
-
-  function summaryCustomers() {
-    return {
-      customers: dataset.customers.map(c => ({
-        customerCode: c.customerCode,
-        customerName: c.customerName,
-        customerLookupKey: c.customerCode,
-        visitCount: c.visitCount,
-        latestVisitDate: c.latestVisitDate
-      })),
-      totalVisits: dataset.visits.length,
-      uniqueCustomers: dataset.customers.length
-    };
-  }
-
-  window.google = {
-    script: {
-      run: {
-        withSuccessHandler: function () { return this; },
-        withFailureHandler: function () { return this; },
-        getDashboardBootstrap: function () { return chain(bootstrap); },
-        getMapSegmentData: function () { return chain(mapData); },
-        getMonthlyVisitTrendSegmentData: function () { return chain(trend); },
-        getVisitMatrixSummarySegmentData: function () { return chain(summary); },
-        getVisitSummaryCustomers: function () { return chain(summaryCustomers); },
-        getCustomerProfileByMarker: function (code) { return chain(function () { return profile(code); }); },
-        refreshDashboardData: function () { return chain(bootstrap); }
-      }
-    }
-  };
-
-  window.STEER_STANDALONE = {
-    mode: 'mock',
-    customerCount: dataset.customers.length,
-    visitCount: dataset.visits.length,
-    message: 'Standalone mode: 1,000 fictional customers and 500 fictional visits.'
-  };
-})();
-</script>
 
 <script>
     const BRAND = {
@@ -430,13 +329,28 @@
     let acknowledgementChart;
     let latestDashboardData = null;
     let selectedCustomerCode = '';
+    let profileRequestVersion = 0;
     let allMarkers = [];
 
     const segmentRequestVersion = { map: 0, chart: 0, visitSummary: 0 };
 
     document.addEventListener('DOMContentLoaded', function () {
       setDashboardControlsEnabled(false);
-      initializeMap();
+      try {
+        if (!window.L || !window.L.markerClusterGroup) throw new Error('Library peta tidak termuat. Periksa koneksi CDN lalu muat ulang halaman.');
+        if (typeof window.Chart !== 'function') throw new Error('Library grafik tidak termuat. Periksa koneksi CDN lalu muat ulang halaman.');
+        initializeMap();
+      } catch (error) {
+        handleDashboardError(error);
+        return;
+      }
+      window.setTimeout(function () {
+        const loading = document.getElementById('loading');
+        if (loading && loading.classList.contains('show')) {
+          showLoading(false);
+          showError('Pemuatan dashboard melewati batas waktu. Muat ulang halaman; periksa koneksi atau error JavaScript.');
+        }
+      }, 15000);
       document.getElementById('refreshButton').addEventListener('click', refreshDashboard);
 
       document.getElementById('mapMonthFilter').addEventListener('change', loadMapSegment);
@@ -463,8 +377,12 @@
       document.getElementById('mapColorBy').addEventListener('change', function () {
         if (latestDashboardData) renderMap((latestDashboardData.map || {}).markers || latestDashboardData.markers || []);
       });
+      let mapSearchTimer = null;
       document.getElementById('searchCustomer').addEventListener('input', function () {
-        if (latestDashboardData) renderMap((latestDashboardData.map || {}).markers || latestDashboardData.markers || []);
+        window.clearTimeout(mapSearchTimer);
+        mapSearchTimer = window.setTimeout(function () {
+          if (latestDashboardData) renderMap((latestDashboardData.map || {}).markers || latestDashboardData.markers || []);
+        }, 160);
       });
       loadDashboard();
     });
@@ -512,13 +430,15 @@
       });
     }
 
-    function loadDashboard() {
+    async function loadDashboard() {
       showLoading(true, 'Memuat ringkasan dashboard...');
       hideError();
-      google.script.run
-        .withSuccessHandler(startDashboardSegments)
-        .withFailureHandler(handleDashboardError)
-        .getDashboardBootstrap();
+      try {
+        const bootstrap = await window.STEER_API.getDashboardBootstrap();
+        startDashboardSegments(bootstrap);
+      } catch (error) {
+        handleDashboardError(error);
+      }
     }
 
     function startDashboardSegments(bootstrap) {
@@ -532,7 +452,7 @@
         chart: null,
         visitSummary: null
       };
-      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
+      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> STANDALONE READY';
       populateFilters(bootstrap.options || {});
       setDashboardControlsEnabled(true);
       updateMetadata(bootstrap.meta || {});
@@ -560,84 +480,75 @@
       showError(message);
     }
 
-    function loadMapSegment() {
+    async function loadMapSegment() {
       const version = ++segmentRequestVersion.map;
       setSegmentBusy('mapPanel', true);
       hideError();
-      google.script.run
-        .withSuccessHandler(function (data) {
-          if (version !== segmentRequestVersion.map) return;
-          setSegmentBusy('mapPanel', false);
-          latestDashboardData.map = data;
-          latestDashboardData.kpi = data;
-          latestDashboardData.markers = data.markers || [];
-          updateKpis(data);
-          renderMap(data.markers || []);
-        })
-        .withFailureHandler(function (error) {
-          if (version === segmentRequestVersion.map) segmentFailed('map', 'mapPanel', error);
-        })
-        .getMapSegmentData({ month: valueOf('mapMonthFilter'), colorBy: valueOf('mapColorBy') });
+      try {
+        const data = await window.STEER_API.getMapSegmentData({
+          month: valueOf('mapMonthFilter'),
+          colorBy: valueOf('mapColorBy')
+        });
+        if (version !== segmentRequestVersion.map) return;
+        setSegmentBusy('mapPanel', false);
+        latestDashboardData.map = data;
+        latestDashboardData.kpi = data;
+        latestDashboardData.markers = data.markers || [];
+        updateKpis(data);
+        renderMap(data.markers || []);
+      } catch (error) {
+        if (version === segmentRequestVersion.map) segmentFailed('map', 'mapPanel', error);
+      }
     }
 
-    function loadChartSegment() {
+    async function loadChartSegment() {
       const version = ++segmentRequestVersion.chart;
       setSegmentBusy('chartPanel', true);
       hideError();
-      google.script.run
-        .withSuccessHandler(function (data) {
-          if (version !== segmentRequestVersion.chart) return;
-          setSegmentBusy('chartPanel', false);
-          latestDashboardData.chart = data;
-          renderDualTrendCharts(data);
-        })
-        .withFailureHandler(function (error) {
-          if (version === segmentRequestVersion.chart) segmentFailed('chart', 'chartPanel', error);
-        })
-        .getMonthlyVisitTrendSegmentData({
+      try {
+        const data = await window.STEER_API.getMonthlyVisitTrendSegmentData({
           month: valueOf('chartMonthFilter'),
           unit: valueOf('chartUnitFilter')
         });
+        if (version !== segmentRequestVersion.chart) return;
+        setSegmentBusy('chartPanel', false);
+        latestDashboardData.chart = data;
+        renderDualTrendCharts(data);
+      } catch (error) {
+        if (version === segmentRequestVersion.chart) segmentFailed('chart', 'chartPanel', error);
+      }
     }
 
-    function loadVisitSummarySegment() {
+    async function loadVisitSummarySegment() {
       const version = ++segmentRequestVersion.visitSummary;
       setSegmentBusy('visitSummaryPanel', true);
       hideError();
-      google.script.run
-        .withSuccessHandler(function (data) {
-          if (version !== segmentRequestVersion.visitSummary) return;
-          setSegmentBusy('visitSummaryPanel', false);
-          latestDashboardData.visitSummary = data;
-          renderVisitMatrixSummary(data);
-        })
-        .withFailureHandler(function (error) {
-          if (version === segmentRequestVersion.visitSummary) segmentFailed('visitSummary', 'visitSummaryPanel', error);
-        })
-        .getVisitMatrixSummarySegmentData({
+      try {
+        const data = await window.STEER_API.getVisitMatrixSummarySegmentData({
           month: valueOf('summaryMonthFilter')
         });
+        if (version !== segmentRequestVersion.visitSummary) return;
+        setSegmentBusy('visitSummaryPanel', false);
+        latestDashboardData.visitSummary = data;
+        renderVisitMatrixSummary(data);
+      } catch (error) {
+        if (version === segmentRequestVersion.visitSummary) segmentFailed('visitSummary', 'visitSummaryPanel', error);
+      }
     }
 
-    function refreshDashboard() {
-      showLoading(true, 'Memeriksa baris baru dan memperbarui JSON bulanan...');
+    async function refreshDashboard() {
+      showLoading(true, 'Memperbarui tampilan dashboard...');
       hideError();
       const button = document.getElementById('refreshButton');
       button.disabled = true;
-      google.script.run
-        .withSuccessHandler(function (data) {
-          button.disabled = false;
-          startDashboardSegments(data);
-          const sync = data && data.meta ? data.meta.sync : null;
-          if (sync) {
-            document.getElementById('connectionStatus').innerHTML = '<span class="status-dot"></span> JSON CACHE READY';
-          }
-        })
-        .withFailureHandler(function (error) {
-          button.disabled = false;
-          handleDashboardError(error);
-        })
-        .refreshDashboardData(currentFilters());
+      try {
+        const bootstrap = await window.STEER_API.refreshDashboardData(currentFilters());
+        startDashboardSegments(bootstrap);
+      } catch (error) {
+        handleDashboardError(error);
+      } finally {
+        button.disabled = false;
+      }
     }
 
     function renderDashboardResponse(data) {
@@ -658,13 +569,9 @@
 
     function handleDashboardError(error) {
       showLoading(false);
-      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot" style="background:#B42318"></span> CACHE ERROR';
+      document.getElementById('connectionStatus').innerHTML = '<span class="status-dot" style="background:#B42318"></span> APP ERROR';
       const message = error && error.message ? error.message : String(error);
-      if (message.indexOf('JSON_CACHE_NOT_INITIALIZED') !== -1) {
-        showError('JSON cache belum tersedia. Klik tombol Refresh untuk membuat file JSON bulanan pertama kali.');
-      } else {
-        showError(message);
-      }
+      showError(message || 'Unknown startup error.');
     }
 
     function populateFilters(options) {
@@ -720,6 +627,7 @@
       const categoryValues = unique(visible.map(function (m) { return markerCategory(m, colorBy); })).sort();
       const categoryColors = makeCategoryColors(categoryValues, colorBy);
       const bounds = [];
+      const markerBatch = [];
 
       visible.forEach(function (m) {
         if (typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
@@ -737,10 +645,11 @@
         marker.on('click', function () {
           loadCustomerHistory(m.customerLookupKey || m.customerCode, 'detailContent', m.unit || '');
         });
-        markerLayer.addLayer(marker);
+        markerBatch.push(marker);
         bounds.push([m.lat, m.lng]);
       });
 
+      if (markerBatch.length) markerLayer.addLayers(markerBatch);
       renderLegend(categoryValues, categoryColors);
       const mapMonthLabel = document.getElementById('mapMonthFilter').value === 'ALL' ? 'Semua riwayat' : (document.getElementById('mapMonthFilter').selectedOptions[0]?.textContent || '');
       const visitedOnMap = visible.filter(function (m) { return m.isVisitedInFilter !== false; }).length;
@@ -795,17 +704,22 @@
       }).join('') || '<span class="section-note">Tidak ada marker untuk filter ini.</span>';
     }
 
-    function loadCustomerHistory(customerCode, targetId, unit) {
+    async function loadCustomerHistory(customerCode, targetId, unit) {
       if (!customerCode) return;
       const containerId = targetId || 'detailContent';
+      const requestVersion = ++profileRequestVersion;
       selectedCustomerCode = customerCode;
       document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil dan riwayat pelanggan...</div>';
-      google.script.run
-        .withSuccessHandler(function (data) { renderCustomerDetail(data, containerId); })
-        .withFailureHandler(function (error) {
-          document.getElementById(containerId).innerHTML = '<div class="customer-modal-empty">' + escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
-        })
-        .getCustomerProfileByMarker(customerCode, unit || '');
+      try {
+        const data = await window.STEER_API.getCustomerProfileByMarker(customerCode, unit || '');
+        if (requestVersion !== profileRequestVersion || selectedCustomerCode !== customerCode) return;
+        renderCustomerDetail(data, containerId);
+      } catch (error) {
+        if (requestVersion !== profileRequestVersion) return;
+        document.getElementById(containerId).innerHTML =
+          '<div class="customer-modal-empty">Tidak dapat memuat profil: ' +
+          escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+      }
     }
 
     function renderCustomerDetail(data, targetId) {
@@ -895,6 +809,7 @@
     }
 
     function renderSingleTrendChart(canvasId, oldChart, labels, series, dimension) {
+      if (typeof window.Chart !== 'function') throw new Error('Chart.js tidak tersedia.');
       if (oldChart) oldChart.destroy();
       const ctx = document.getElementById(canvasId).getContext('2d');
       const datasets = (series.datasets || []).map(function (dataset, index) {
@@ -1008,42 +923,27 @@
       document.getElementById('summaryCustomerModal').classList.add('show');
       document.getElementById('summaryCustomerSearch').focus();
 
-      loadSummaryCustomerRows(filters, request, monthLabel, 0);
+      loadSummaryCustomerRows(filters, request, monthLabel);
     }
 
-    function loadSummaryCustomerRows(filters, request, monthLabel, attempts) {
+    async function loadSummaryCustomerRows(filters, request, monthLabel) {
       if (request !== summaryCustomerRequest) return;
-      google.script.run
-        .withSuccessHandler(function (data) {
-          if (request !== summaryCustomerRequest) return;
-          if (data && data.ready === false) {
-            const progress = formatNumber(data.preparedCount || 0) + ' dari ' + formatNumber(data.totalMonths || 0) + ' bulan';
-            document.getElementById('summaryCustomerModalSubtitle').textContent = 'Menyiapkan indeks pelanggan · ' + progress;
-            document.getElementById('summaryCustomerModalList').innerHTML =
-              '<div class="customer-modal-empty"><span class="spinner"></span> Menyiapkan data ' +
-              escapeHtml(data.preparedMonth || '') + ' · ' + progress + '</div>';
-            if (attempts >= 120) {
-              document.getElementById('summaryCustomerModalList').innerHTML =
-                '<div class="customer-modal-empty">Persiapan indeks memerlukan beberapa tahap. Tutup popup lalu buka kembali untuk melanjutkan.</div>';
-              return;
-            }
-            loadSummaryCustomerRows(filters, request, monthLabel, attempts + 1);
-            return;
-          }
-          summaryCustomerRows = data && data.customers ? data.customers : [];
-          document.getElementById('summaryCustomerModalSubtitle').textContent =
-            formatNumber((data && data.totalVisits) || 0) + ' kunjungan dari ' + formatNumber((data && data.uniqueCustomers) || 0) +
-            ' pelanggan unik · ' + monthLabel;
-          filterSummaryCustomerList();
-        })
-        .withFailureHandler(function (error) {
-          if (request !== summaryCustomerRequest) return;
-          const message = error && error.message ? error.message : String(error);
-          document.getElementById('summaryCustomerModalSubtitle').textContent = 'Tidak dapat memuat daftar pelanggan';
-          document.getElementById('summaryCustomerModalList').innerHTML = '<div class="customer-modal-empty">Gagal memuat daftar pelanggan: ' + escapeHtml(message) +
-            '<br><br><button type="button" class="customer-modal-retry" onclick="retrySummaryCustomerLoad()">Coba lagi</button></div>';
-        })
-        .getVisitSummaryCustomers(filters);
+      try {
+        const data = await window.STEER_API.getVisitSummaryCustomers(filters);
+        if (request !== summaryCustomerRequest) return;
+        summaryCustomerRows = data && Array.isArray(data.customers) ? data.customers : [];
+        document.getElementById('summaryCustomerModalSubtitle').textContent =
+          formatNumber((data && data.totalVisits) || 0) + ' kunjungan dari ' +
+          formatNumber((data && data.uniqueCustomers) || 0) + ' pelanggan unik · ' + monthLabel;
+        filterSummaryCustomerList();
+      } catch (error) {
+        if (request !== summaryCustomerRequest) return;
+        const message = error && error.message ? error.message : String(error);
+        document.getElementById('summaryCustomerModalSubtitle').textContent = 'Tidak dapat memuat daftar pelanggan';
+        document.getElementById('summaryCustomerModalList').innerHTML =
+          '<div class="customer-modal-empty">Gagal memuat daftar pelanggan: ' + escapeHtml(message) +
+          '<br><br><button type="button" class="customer-modal-retry" onclick="retrySummaryCustomerLoad()">Coba lagi</button></div>';
+      }
     }
 
     function retrySummaryCustomerLoad() {
@@ -1055,7 +955,7 @@
       const monthLabel = valueOf('summaryMonthFilter') === 'ALL'
         ? 'Semua bulan'
         : (document.getElementById('summaryMonthFilter').selectedOptions[0].textContent || valueOf('summaryMonthFilter'));
-      loadSummaryCustomerRows(filters, request, monthLabel, 0);
+      loadSummaryCustomerRows(filters, request, monthLabel);
     }
 
     function filterSummaryCustomerList() {
@@ -1090,13 +990,11 @@
     }
 
     function updateMetadata(meta) {
-      document.getElementById('sourceInfo').textContent = 'Source: ' + (meta.spreadsheetName || '-') + ' / ' + (meta.sheetName || '-') + ' · Header row: ' + (meta.headerRow || '-') + ' · Monthly partitions: ' + formatNumber(meta.cachedMonthlyFiles || 0);
-      const sync = meta.sync || null;
-      let refreshText = 'Last JSON sync: ' + (meta.lastSyncedAt || '-');
-      if (sync) {
-        refreshText += ' · ' + sync.mode + ' · scanned: ' + formatNumber(sync.rowsScanned || 0) + ' rows · updated: ' + (sync.updatedMonths && sync.updatedMonths.length ? sync.updatedMonths.join(', ') : 'none');
-      }
-      document.getElementById('generatedInfo').textContent = refreshText;
+      const standalone = meta.mode === 'standalone-demo';
+      document.getElementById('sourceInfo').textContent = standalone
+        ? 'Source: Local standalone demo dataset'
+        : 'Source: ' + (meta.spreadsheetName || '-') + ' / ' + (meta.sheetName || '-') + ' · Header row: ' + (meta.headerRow || '-') + ' · Monthly partitions: ' + formatNumber(meta.cachedMonthlyFiles || 0);
+      document.getElementById('generatedInfo').textContent = (standalone ? 'Loaded at: ' : 'Last JSON sync: ') + (meta.lastSyncedAt || '-');
     }
 
     function unique(values) {
