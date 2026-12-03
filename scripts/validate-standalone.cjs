@@ -20,7 +20,12 @@ async function main() {
     .sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId)); });
   const latestVisitWithoutGps = fallbackCustomerVisits[0];
   latestVisitWithoutGps.visitCoordinates = null;
-  const expectedFallbackGpsVisit = fallbackCustomerVisits.find(function (visit) { return !!visit.visitCoordinates; });
+  const expectedFallbackGpsVisit = fallbackCustomerVisits.find(function (visit) {
+    const p = visit.visitCoordinates;
+    return !!p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) &&
+      Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180 &&
+      !(Math.abs(Number(p.lat)) < 0.01 && Math.abs(Number(p.lng)) < 0.01);
+  });
   vm.runInContext(apiSource, context, { filename: 'steer-api.js' });
   const api = window.STEER_API;
   assert.ok(api, 'STEER_API must be initialized');
@@ -57,7 +62,10 @@ async function main() {
 
   const latestValidGpsByCustomer = new Map();
   window.STEER_MOCK_DATA.visits.forEach(function (visit) {
-    if (!visit.visitCoordinates) return;
+    const p = visit.visitCoordinates;
+    if (!p || !Number.isFinite(Number(p.lat)) || !Number.isFinite(Number(p.lng)) ||
+        Math.abs(Number(p.lat)) > 90 || Math.abs(Number(p.lng)) > 180 ||
+        (Math.abs(Number(p.lat)) < 0.01 && Math.abs(Number(p.lng)) < 0.01)) return;
     const old = latestValidGpsByCustomer.get(visit.customerCode);
     const isLater = !old || visit.visitDate > old.visitDate ||
       (visit.visitDate === old.visitDate && visit.visitId > old.visitId);
@@ -126,7 +134,12 @@ async function main() {
   assert.equal(visitedProfile.historyCount, visited.visitCount);
   assert.ok(visitedProfile.customer.masterAddress);
   assert.ok(visitedProfile.customer.latestGps);
-  assert.ok(visitedProfile.history[0].visitCoordinates);
+  assert.ok(visitedProfile.history.some(item => {
+    const p = item.visitCoordinates;
+    return !!p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) &&
+      Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180 &&
+      !(Math.abs(Number(p.lat)) < 0.01 && Math.abs(Number(p.lng)) < 0.01);
+  }), 'visited customer history should include a valid visit GPS record');
 
   const fallbackProfile = await api.getCustomerProfileByMarker(fallbackCustomer.customerCode, fallbackCustomer.unit);
   assert.equal(fallbackProfile.history[0].visitCoordinates, null, 'latest visit is allowed to have no GPS');
