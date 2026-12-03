@@ -1156,9 +1156,18 @@ function mergeMapShardPayloads_(payloads) {
   payloads.forEach(function (payload) {
     if (!payload) return;
     totalVisits += Number(payload.totalVisits || 0);
+    const hasPayloadGpsMetrics = payload.validGpsVisitCount !== undefined &&
+      payload.invalidGpsVisitCount !== undefined;
+    if (hasPayloadGpsMetrics) {
+      validGpsVisitCount += Number(payload.validGpsVisitCount || 0);
+      invalidGpsVisitCount += Number(payload.invalidGpsVisitCount || 0);
+    } else {
+      (payload.customers || []).forEach(function (customer) {
+        validGpsVisitCount += Number(customer.validGpsVisitCount || 0);
+        invalidGpsVisitCount += Number(customer.invalidGpsVisitCount || 0);
+      });
+    }
     (payload.customers || []).forEach(function (customer) {
-      validGpsVisitCount += Number(customer.validGpsVisitCount || 0);
-      invalidGpsVisitCount += Number(customer.invalidGpsVisitCount || 0);
       const key = customer.customerKey || normalizeValue_(customer.customerCode || customer.customerName);
       if (!key) return;
       if (!groups[key]) {
@@ -1971,6 +1980,8 @@ function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHi
     monthKey: monthKey,
     updatedAt: nowIso,
     totalVisits: records.length,
+    validGpsVisitCount: records.filter(function (record) { return !!record.visitCoordinates; }).length,
+    invalidGpsVisitCount: records.filter(function (record) { return !record.visitCoordinates; }).length,
     customers: buildCustomerMapGroups_(records)
   };
   const aggregateGroups = buildMonthlyAggregateGroups_(records);
