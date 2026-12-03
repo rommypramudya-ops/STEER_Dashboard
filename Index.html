@@ -2858,6 +2858,7 @@
       populateMapDimensionFilters(markers);
       const query = (document.getElementById('searchCustomer').value || '').toLowerCase().trim();
       const filters = {
+        month: valueOf('mapMonthFilter'),
         unit: valueOf('mapUnitFilter'),
         acknowledgement: valueOf('mapAcknowledgementFilter'),
         customerStatus: valueOf('mapCustomerStatusFilter'),
@@ -2867,6 +2868,9 @@
         if (filters.unit !== 'ALL' && String(m.unit || '') !== filters.unit) return false;
         if (filters.acknowledgement !== 'ALL' && String(m.acknowledgement || '') !== filters.acknowledgement) return false;
         if (filters.customerStatus !== 'ALL' && String(m.customerStatus || '') !== filters.customerStatus) return false;
+        // A selected month scopes the map to actual visits in that month by default.
+        // Unvisited customer-master locations remain available when explicitly selected.
+        if (filters.visitStatus === 'ALL' && filters.month !== 'ALL' && !m.isVisitedInFilter) return false;
         if (filters.visitStatus !== 'ALL' && (m.isVisitedInFilter ? 'Sudah dikunjungi' : 'Belum dikunjungi') !== filters.visitStatus) return false;
         if (!query) return true;
         return String(m.customerCode || '').toLowerCase().includes(query) || String(m.customerName || '').toLowerCase().includes(query);
