@@ -219,7 +219,7 @@ async function main() {
 
   assert.equal(html.includes('google.script'), false, 'frontend must not contain Google Apps Script calls');
   assert.ok(html.includes('Cakupan Kunjungan Customer'), 'coverage card must exist');
-  assert.ok(html.includes('Ringkasan Silang Kunjungan'), 'cross visit summary must be titled');
+  assert.ok(html.includes('Ringkasan Hasil Kunjungan'), 'cross visit summary must be titled');
   assert.ok(html.includes("item.label === 'ALL' ? prefix : prefix + ' : ' + item.label"), 'ALL filter labels must omit the suffix');
   assert.ok(html.includes("value.trim().toLowerCase() === 'belum dikunjungi'"), 'acknowledgement filter must exclude unvisited customers');
   assert.ok(html.includes("value.trim().toLowerCase() === 'tidak diketahui'"), 'customer status filter must exclude unknown status');
