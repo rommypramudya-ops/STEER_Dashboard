@@ -31,10 +31,16 @@ async function main() {
   assert.ok(api, 'STEER_API must be initialized');
   assert.equal(window.STEER_MOCK_DATA.customers.length, 1000, 'must generate 1,000 customers');
   assert.equal(window.STEER_MOCK_DATA.visits.length, 500, 'must generate 500 visits');
+  assert.equal(window.STEER_MOCK_DATA.options.months.length, 13, 'ALL plus twelve months of 2026');
 
   const diagnostics = api.getDiagnostics();
   assert.equal(diagnostics.visitedCustomers, 350, '350 customers should have visits');
   assert.equal(diagnostics.unvisitedCustomers, 650, '650 customers should remain unvisited');
+  assert.equal(diagnostics.months.length, 12, 'visits should be spread across all twelve months');
+  diagnostics.months.forEach(function (month) {
+    const count = window.STEER_MOCK_DATA.visits.filter(v => v.visitDate.slice(0, 7) === month).length;
+    assert.ok(count >= 41 && count <= 42, 'each month should have a balanced 41–42 visits');
+  });
 
   const bootstrap = await api.getDashboardBootstrap();
   assert.equal(bootstrap.meta.mode, 'standalone-demo');
@@ -44,6 +50,14 @@ async function main() {
   assert.equal(allMap.markers.length, 1000);
   assert.equal(allMap.coverage.totalCustomers, 1000);
   assert.equal(allMap.coverage.visitedCustomers, 350);
+  assert.deepEqual(Object.keys(allMap.coverage.unitBreakdown).sort(), ['FBLJ', 'FSDA']);
+  ['FSDA', 'FBLJ'].forEach(function (unitCode) {
+    const unit = allMap.coverage.unitBreakdown[unitCode];
+    const masterCount = window.STEER_MOCK_DATA.customers.filter(c => c.unit === unitCode).length;
+    const visitedCount = new Set(window.STEER_MOCK_DATA.visits.filter(v => v.unit === unitCode).map(v => v.customerCode)).size;
+    assert.equal(unit.total, masterCount, unitCode + ' coverage denominator must use customer master');
+    assert.equal(unit.visited, visitedCount, unitCode + ' coverage numerator must use unique visited customers');
+  });
   assert.equal(allMap.totalVisits, 500);
   const expectedValidGpsVisits = window.STEER_MOCK_DATA.visits.filter(v => {
     const p = v.visitCoordinates;
@@ -198,6 +212,12 @@ async function main() {
   );
 
   assert.equal(html.includes('google.script'), false, 'frontend must not contain Google Apps Script calls');
+  assert.ok(html.includes('Cakupan Kunjungan Customer'), 'coverage card must exist');
+  assert.ok(html.includes('Ringkasan Silang Kunjungan'), 'cross visit summary must be titled');
+  assert.ok(html.includes("item.label === 'ALL' ? prefix : prefix + ' : ' + item.label"), 'ALL filter labels must omit the suffix');
+  assert.ok(html.includes("value.trim().toLowerCase() === 'belum dikunjungi'"), 'acknowledgement filter must exclude unvisited customers');
+  assert.ok(html.includes("value.trim().toLowerCase() === 'tidak diketahui'"), 'customer status filter must exclude unknown status');
+  assert.ok(html.includes('visit-summary-grid'), 'coverage and summary must share a side-by-side grid');
   assert.ok(html.indexOf('./mock-data.js') < html.indexOf('./steer-api.js'), 'mock data must load before standalone API');
   const inlineScripts = html.split('<script>').slice(1).map(block => block.split('</script>')[0]);
   inlineScripts.forEach((source, index) => new Function(source));
