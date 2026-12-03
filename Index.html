@@ -110,6 +110,23 @@
     .dual-chart-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 8px; text-align: center; }
     .chart-wrap { height: 285px; position: relative; }
     .summary-panel { padding: 16px; min-width: 0; margin-bottom: 14px; }
+    .summary-content-grid { display: grid; grid-template-columns: minmax(270px, .82fr) minmax(0, 1.65fr); gap: 12px; align-items: stretch; }
+    .summary-subcard { min-width: 0; border: 1px solid var(--line); border-radius: 11px; padding: 13px; background: #fff; }
+    .summary-subcard-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 5px; }
+    .summary-coverage-note { color: #8791A1; font-size: 10px; line-height: 1.45; margin-bottom: 14px; }
+    .coverage-breakdown { display: flex; flex-direction: column; gap: 12px; }
+    .coverage-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; }
+    .coverage-status { font-size: 10px; font-weight: 800; color: #596273; }
+    .coverage-main { min-width: 0; }
+    .coverage-values { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+    .coverage-count { color: var(--navy); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .coverage-percent { color: #058743; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .coverage-track { height: 7px; overflow: hidden; border-radius: 99px; background: #EEF1F4; }
+    .coverage-fill { height: 100%; border-radius: inherit; background: #058743; }
+    .coverage-row.baddebt .coverage-fill { background: #6D0808; }
+    .coverage-row.total { border-top: 1px solid var(--line); padding-top: 11px; margin-top: 1px; }
+    .coverage-row.total .coverage-status, .coverage-row.total .coverage-count { color: var(--navy); }
+    .coverage-loading { color: #8791A1; font-size: 10px; padding: 8px 0; }
     .summary-table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 300px; }
     th { text-align: left; color: #8791A1; text-transform: uppercase; letter-spacing: .45px; font-size: 9px; padding: 9px 8px; border-bottom: 1px solid var(--line); }
@@ -165,7 +182,7 @@
       h1 { font-size: 18px; }
       .system-status { font-size: 0; padding: 9px; }
       .kpis { grid-template-columns: repeat(2, 1fr); }
-      .map-layout, .dual-chart-grid { grid-template-columns: 1fr; }
+      .map-layout, .dual-chart-grid, .summary-content-grid { grid-template-columns: 1fr; }
       #map { height: 390px; }
       .detail-content { max-height: none; min-height: 0; }
       .empty-state { min-height: 180px; }
@@ -300,7 +317,19 @@
           <div class="filter-field"><select id="summaryMonthFilter" data-prefix="Bulan" aria-label="Bulan ringkasan"><option value="ALL">Bulan : ALL</option></select></div>
         </div>
       </div>
-      <div class="summary-table-wrap" id="visitMatrixSummary"></div>
+      <div class="summary-content-grid">
+        <div class="summary-subcard coverage-subcard">
+          <div class="summary-subcard-title">Cakupan Customer Master</div>
+          <div class="summary-coverage-note">Pelanggan unik yang sudah dikunjungi / total customer master</div>
+          <div id="visitCoverageBreakdown" class="coverage-breakdown">
+            <div class="coverage-loading">Menunggu data cakupan...</div>
+          </div>
+        </div>
+        <div class="summary-subcard matrix-subcard">
+          <div class="summary-subcard-title">Ringkasan Silang Kunjungan</div>
+          <div class="summary-table-wrap" id="visitMatrixSummary"></div>
+        </div>
+      </div>
     </section>
 
     <footer class="footer">
@@ -603,8 +632,49 @@
         ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
         : 'Dikunjungi / total customer master';
       document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
+      renderVisitCoverageBreakdown(coverage);
       document.getElementById('kpiGps').textContent = formatNumber(kpi.customersWithGps || 0);
       document.getElementById('kpiNoGps').textContent = formatNumber(kpi.customersWithoutGps || 0);
+    }
+
+
+    function renderVisitCoverageBreakdown(coverage) {
+      const container = document.getElementById('visitCoverageBreakdown');
+      if (!container) return;
+      const breakdown = coverage && coverage.statusBreakdown ? coverage.statusBreakdown : null;
+      if (!breakdown) {
+        container.innerHTML = '<div class="coverage-loading">Data cakupan per status belum tersedia. Klik Refresh untuk memperbarui cache.</div>';
+        return;
+      }
+      const definitions = [
+        { key: 'Active', label: 'Active', css: 'active' },
+        { key: 'Bad Debt', label: 'Baddebt', css: 'baddebt' },
+        { key: 'Other', label: 'Status lain', css: 'other' }
+      ];
+      function row(item, label, css) {
+        const visited = Number(item && item.visited || 0);
+        const total = Number(item && item.total || 0);
+        const percent = Number(item && item.coveragePercent || 0);
+        const width = Math.max(0, Math.min(100, percent));
+        return '<div class="coverage-row ' + css + '">' +
+          '<div class="coverage-status">' + label + '</div>' +
+          '<div class="coverage-main"><div class="coverage-values">' +
+          '<span class="coverage-count">' + formatNumber(visited) + ' / ' + formatNumber(total) + '</span>' +
+          '<span class="coverage-percent">' + percent.toFixed(2) + '%</span></div>' +
+          '<div class="coverage-track"><div class="coverage-fill" style="width:' + width + '%"></div></div></div></div>';
+      }
+      let html = '';
+      definitions.forEach(function (definition) {
+        const item = breakdown[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
+        if (definition.key !== 'Other' || Number(item.total || 0) > 0) html += row(item, definition.label, definition.css);
+      });
+      const total = {
+        visited: Number(coverage.visitedCustomers || 0),
+        total: Number(coverage.totalCustomers || 0),
+        coveragePercent: Number(coverage.coveragePercent || 0)
+      };
+      html += row(total, 'TOTAL', 'total');
+      container.innerHTML = html;
     }
 
     function populateMapDimensionFilters(markers) {
