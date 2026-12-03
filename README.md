@@ -1,101 +1,88 @@
-# STEER Dashboard
+# STEER Customer Visit Dashboard — Standalone
 
-Customer Visit Dashboard built with Google Apps Script, Google Sheets, Google Drive JSON cache, Leaflet and Chart.js.
+This is the independent web version of the STEER Customer Visit Dashboard. It is deployed as a static site through GitHub Pages and does not use Google Apps Script, Google Sheets, or Google Drive at runtime.
 
-## Project files
+## Current architecture
 
-- `Code.gs` — Apps Script backend, dynamic header mapping, incremental monthly JSON sync, segment APIs and customer lookup.
-- `CustomerGeocoder.gs` — isolated batch geocoder for the customer directory, with Maps geocoding, address-aware cache, retry and optional time trigger.
-- `Index.html` — Dashboard UI, independent filters, customer map, dual monthly trends, visit matrix and customer-history popup.
-- `appsscript.json` — Apps Script V8 manifest.
-- `CHANGELOG.txt` — Feature and maintenance history.
-- `README.txt` — Detailed operational setup, cache layout and business rules.
-- `scripts/validate-project.js` — Local/CI syntax and structure validation.
-- `.github/workflows/ci.yml` — Automatic source validation on pushes and pull requests.
-- `.github/workflows/deploy.yml` — Manual, confirmation-gated deployment to the existing Web App deployment.
+```
+Browser
+  ├── index.html       Dashboard UI
+  ├── mock-data.js     Deterministic fictional demo dataset
+  └── steer-api.js     Standalone asynchronous data API
+```
 
-## Production configuration
+GitHub Pages hosts the frontend. The current data API reads a local in-memory demo dataset. Supabase/PostgreSQL is the planned persistent backend, but it is not connected yet.
 
-The current source is configured for the company spreadsheet and the existing JSON cache folder. The dashboard's active Web App URL is configured in `CV_CONFIG.DASHBOARD_URL`.
+## Demo dataset
 
-**Do not put customer records, JSON cache files, OAuth tokens, or `.clasprc.json` in this repository.** The repository is private, but source/data handling must still comply with company policy. Keep the JSON cache in the configured company Google Drive folder.
+- 1,000 fictional customer master records.
+- 500 fictional visit records.
+- 350 customers with at least one visit.
+- 650 customers never visited.
+- Four demo units: FBLJ, FSDA, COFA, and BREEDING.
+- Three demo periods: October–December 2026.
+- Customer addresses and coordinates are synthetic and must not be treated as real locations.
 
-## GitHub validation
+## Available dashboard behavior
 
-The `CI` workflow runs on:
-- Pull requests targeting `main`.
-- Pushes to `main`.
-- Manual workflow dispatch.
+- Customer map with marker clustering and search.
+- Latest valid visit GPS takes precedence over customer-master coordinates; unvisited customers use customer-master coordinates.
+- Map month filter and marker coloring by unit, acknowledgement, or customer status.
+- Customer visit KPIs and coverage.
+- Separate monthly trends for customer status and acknowledgement.
+- Visit summary matrix with customer drill-down.
+- Customer profile and visit history, including master/visit GPS comparison.
+- All dashboard calls use the Promise-based `window.STEER_API` interface. There is no `google.script.run` bridge.
 
-It checks JavaScript syntax in `Code.gs` and inline scripts in `Index.html`, parses `appsscript.json`, checks key backend endpoints and validates unique HTML element IDs. It does not access Google services or production data.
+## Run locally
 
-Run the same check in a Node.js 22+ environment:
+Any static web server can host the three runtime files. For example, with Python installed:
+
+```bash
+python -m http.server 8000
+```
+
+Then open `http://localhost:8000`.
+
+Do not open `index.html` directly from the file system; browser module/network behavior is more reliable over HTTP.
+
+## Validation
+
+The repository includes automated smoke tests for:
+
+- JavaScript syntax and inline dashboard script syntax.
+- Dataset cardinality and visited/unvisited customer counts.
+- Latest-visit GPS precedence and master-coordinate fallback.
+- Monthly map filtering and coverage KPIs.
+- Both chart series, visit matrix totals, and summary drill-down filters.
+- Visited and unvisited customer profiles.
+- Absence of Google Apps Script runtime references.
+
+Run:
 
 ```bash
 npm run validate
 ```
 
-## Apps Script connection
+GitHub Actions runs validation before deploying the site.
 
-This repository uses `@google/clasp` to synchronize source with the existing container-bound Apps Script project.
+## Branch separation
 
-The following values belong in **GitHub Actions repository secrets**, not in Git:
-- `CLASPRC_JSON` — full contents of the authenticated account's `~/.clasprc.json`.
-- `CLASP_JSON` — JSON object containing the shared Apps Script project's Script ID, for example `{"scriptId":"YOUR_SCRIPT_ID"}`.
+- `main` remains the Google Apps Script baseline and is not modified by this standalone migration.
+- `standalone-web` contains this independent static web application.
 
-The Google account used for `clasp login` must have Editor access to the bound Apps Script project. Apps Script API access must be enabled for that account, and the account must authorize clasp. Treat `CLASPRC_JSON` as a password-equivalent credential.
+Do not merge `standalone-web` into `main` as part of normal deployment.
 
-### Recommended browser-only authentication setup
+## Next stage: persistent backend
 
-A GitHub Codespace can provide the cloud terminal without installing Node.js or clasp on a company laptop, if Codespaces is permitted for this repository/account.
+The next stage is to connect the frontend API to Supabase/PostgreSQL. Before real company data is used:
 
-In a Codespace terminal:
-1. Install clasp: `npm install --global @google/clasp@3`.
-2. Authenticate the approved Google account: `clasp login --no-localhost`.
-3. Clone the shared project into a temporary directory using its Script ID to verify access. Do not clone over this repository before comparing the production source.
-4. Store the credentials as GitHub repository secrets without printing them:
-   - `gh secret set CLASPRC_JSON < ~/.clasprc.json`
-   - `gh secret set CLASP_JSON < /path/to/cloned/project/.clasp.json`
+1. Create the Supabase project and apply the reviewed schema in `supabase/schema.sql`.
+2. Add authentication and Row Level Security policies.
+3. Keep the service-role key on a trusted server only; never put it in browser JavaScript.
+4. Import anonymized test data and validate matching by customer code + unit.
+5. Compare counts and behavior against the GAS baseline before any production cutover.
 
-Never paste the contents of `.clasprc.json` into an issue, pull request, commit, or chat.
+## Important limitations
 
-## Customer directory geocoding
-
-The spreadsheet menu **Customer Geocoder** operates on the `List All Customers Handled by Unit` sheet.
-
-1. Run **Setup geocoder** once to ensure `LATITUDE` and `LONGITUDE` follow `PROVINSI`, and create the private geocoding cache sheet.
-2. Use **Test address samples** to inspect the address + area + province query before calling Google Maps.
-3. Run **Process next batch (20)** to geocode up to 20 eligible rows.
-4. Use **Retry NOT_FOUND / ERROR** only when failed addresses have been corrected or should be retried.
-5. **Setup geocoder** automatically installs the recurring trigger. It checks every 10 minutes, but calls Google Maps and processes up to 20 addresses only from 00:00 to 06:00 WIB (Asia/Jakarta). Outside that window it exits without geocoding. The trigger stays installed so newly added or changed addresses are picked up on subsequent nights. Use **Stop auto batch** to disable it.
-
-Existing manually populated coordinates are preserved. Rows successfully geocoded by this module are reprocessed if their address, area, or province query changes. Successful and not-found lookups are cached in a dedicated `_CG_GEOCODE_CACHE` sheet. This feature uses the built-in Apps Script Maps service and may be subject to Google Maps geocoding quotas. It does not run during dashboard refresh.
-
-
-## Customer coverage and profile history
-
-- `TOTAL KUNJUNGAN` counts all valid visit records across all cached periods and is independent of the map month filter.
-- `PELANGGAN DIKUNJUNGI` shows unique visited customers matched to the customer master, against the unique customer-code + unit count in `List All Customers Handled by Unit`.
-- The map month filter changes map markers only; it does not change these two all-time coverage KPIs.
-- Customer history records preserve the master address and the visit address. Differences in visit address, textual GPS address, or a non-coordinate GPS tag are flagged in `Customer Profile & Visit History`.
-- Clicking a customer in the Total Kunjungan list opens a separate profile/history popup.
-
-## Deployment policy
-
-Production deployment is **manual only**. The workflow does not run on `push` or pull request. A maintainer must manually start `Deploy Apps Script` and set `confirm_production` to `true`.
-
-The deployment workflow:
-1. Re-validates the source.
-2. Installs clasp in the hosted GitHub runner.
-3. Writes the two GitHub secrets to temporary files.
-4. Pushes the repository's Apps Script files.
-5. Updates the existing Web App deployment ID so the current Web App URL remains unchanged.
-6. Removes temporary credential files.
-
-**Important:** `clasp push --force` replaces the remote Apps Script project files with the files selected by `.claspignore`. Review changes and run CI before triggering production deployment. Do not make uncommitted production edits directly in the Apps Script editor after GitHub becomes the source of truth.
-
-The deployment workflow is a technical scaffold. Do not run it until the Script ID is verified, both repository secrets are configured, and the account/company policy explicitly permits this access.
-
-## Detailed documentation
-
-See [README.txt](README.txt) and [CHANGELOG.txt](CHANGELOG.txt) for the detailed implementation notes, JSON partition structure, incremental refresh behavior, GPS rules, receivable formatting and dashboard interaction rules.
+This version is a read-only demonstration. Its synthetic records are generated in the browser and reset on page reload. It does not yet persist edits, authenticate users, synchronize company data, or connect to Supabase. GitHub Pages is static hosting, not a database or secure application server.
