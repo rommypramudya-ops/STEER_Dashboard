@@ -142,17 +142,18 @@
         const allTimeLatest = latestByCustomer.get(key) || null;
         const latestValidGps = latestValidGpsByCustomer.get(key) || null;
         const latestInScope = f.month === 'ALL' ? allTimeLatest : (scopedLatest.get(key) || null);
+        const masterPosition = validCoordinate(customer.masterCoordinates) ? customer.masterCoordinates : null;
         const position = latestValidGps && validCoordinate(latestValidGps.visitCoordinates)
           ? latestValidGps.visitCoordinates
-          : customer.masterCoordinates;
+          : masterPosition;
         const visitedInScope = f.month === 'ALL' ? !!allTimeLatest : !!latestInScope;
         return {
           customerCode: customer.customerCode,
           customerName: customer.customerName,
           customerLookupKey: customer.customerCode,
           unit: customer.unit,
-          lat: Number(position.lat),
-          lng: Number(position.lng),
+          lat: position ? Number(position.lat) : null,
+          lng: position ? Number(position.lng) : null,
           masterCoordinates: customer.masterCoordinates,
           visitCoordinates: latestValidGps ? latestValidGps.visitCoordinates : null,
           coordinateSource: latestValidGps ? 'Visit GPS' : 'Customer Master Geocoding',
