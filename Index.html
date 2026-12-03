@@ -114,7 +114,9 @@
     .dual-chart-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px; min-width: 0; }
     .dual-chart-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 8px; text-align: center; }
     .chart-wrap { height: 285px; position: relative; }
-    .summary-panel { padding: 16px; min-width: 0; margin-bottom: 14px; }
+    .summary-panel { padding: 16px; min-width: 0; margin-bottom: 0; }
+    .visit-summary-grid { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(0, 1.55fr); gap: 14px; align-items: stretch; margin-bottom: 14px; }
+    .visit-summary-grid > .summary-panel { height: 100%; box-sizing: border-box; }
     .summary-content-grid { display: grid; grid-template-columns: minmax(270px, .82fr) minmax(0, 1.65fr); gap: 12px; align-items: stretch; }
     .summary-subcard { min-width: 0; border: 1px solid var(--line); border-radius: 11px; padding: 13px; background: #fff; }
     .summary-subcard-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 5px; }
@@ -127,7 +129,14 @@
     .coverage-unit-total strong { font-size:13px; }
     .coverage-unit-track { margin-bottom:11px; }
     .coverage-grand-total { margin-top:12px; padding-top:10px; border-top:1px solid var(--line,#e5e7eb); }
-    @media (max-width:700px) { .coverage-unit-grid { grid-template-columns:1fr; } }
+    @media (max-width:1050px) {
+      .visit-summary-grid { grid-template-columns: minmax(280px, .9fr) minmax(0, 1.35fr); }
+    }
+    @media (max-width:700px) {
+      .visit-summary-grid { grid-template-columns: 1fr; }
+      .coverage-unit-grid { grid-template-columns:1fr; }
+      .visit-summary-grid > .summary-panel { height: auto; }
+    }
     .coverage-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; }
     .coverage-status { font-size: 10px; font-weight: 800; color: #596273; }
     .coverage-main { min-width: 0; }
@@ -317,19 +326,20 @@
       </div>
     </section>
 
-    <section class="panel summary-panel coverage-panel" id="visitCoveragePanel">
-      <div class="section-heading">
-        <div>
-          <div class="section-title">Cakupan Kunjungan Customer</div>
-          <div class="summary-coverage-note">Pelanggan yang sudah dikunjungi / total customer master</div>
+    <div class="visit-summary-grid">
+      <section class="panel summary-panel coverage-panel" id="visitCoveragePanel">
+        <div class="section-heading">
+          <div>
+            <div class="section-title">Cakupan Kunjungan Customer</div>
+            <div class="summary-coverage-note">Pelanggan yang sudah dikunjungi / total customer master</div>
+          </div>
         </div>
-      </div>
-      <div id="visitCoverageBreakdown" class="coverage-breakdown">
-        <div class="coverage-loading">Menunggu data cakupan...</div>
-      </div>
-    </section>
+        <div id="visitCoverageBreakdown" class="coverage-breakdown">
+          <div class="coverage-loading">Menunggu data cakupan...</div>
+        </div>
+      </section>
 
-    <section class="panel summary-panel" id="visitSummaryPanel">
+      <section class="panel summary-panel" id="visitSummaryPanel">
       <div class="segment-header">
         <div class="segment-title-row">
           <div class="section-title">Ringkasan Silang Kunjungan</div>
@@ -339,10 +349,11 @@
           <div class="filter-field"><select id="summaryMonthFilter" data-prefix="Bulan" aria-label="Bulan ringkasan"><option value="ALL">Bulan : ALL</option></select></div>
         </div>
       </div>
-      <div class="summary-subcard matrix-subcard">
-        <div class="summary-table-wrap" id="visitMatrixSummary"></div>
-      </div>
-    </section>
+        <div class="summary-subcard matrix-subcard">
+          <div class="summary-table-wrap" id="visitMatrixSummary"></div>
+        </div>
+      </section>
+    </div>
 
     <footer class="footer">
       <span id="sourceInfo">Source: —</span>
