@@ -219,7 +219,7 @@
       <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div></div>
       <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
       <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Pelanggan dengan GPS valid pada peta</div></div>
-      <div class="panel kpi"><div class="kpi-label">CUSTOMER TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Koordinat GPS berdasarkan geocoding alamat customer master</div></div>
+      <div class="panel kpi"><div class="kpi-label">CUSTOMER TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Prioritas GPS kunjungan terakhir; fallback ke koordinat Customer Master</div></div>
     </section>
 
     <section class="map-layout">
@@ -227,7 +227,7 @@
         <div class="map-toolbar">
           <div>
             <div class="section-title">Customer Visit Map</div>
-            <div class="section-note" id="mapSubtitle">Default: semua pelanggan yang pernah dikunjungi</div>
+            <div class="section-note" id="mapSubtitle">Semua customer master · dikunjungi dan belum dikunjungi</div>
           </div>
           <div class="map-tools">
             <div class="filter-field">
