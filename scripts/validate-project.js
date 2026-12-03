@@ -246,6 +246,52 @@ if (backend) {
 }
 
 if (backend && geocoder) {
+  function functionSource(source, name) {
+    const start = source.indexOf('function ' + name + '(');
+    if (start < 0) return '';
+    const next = source.indexOf('\\nfunction ', start + 10);
+    return source.slice(start, next < 0 ? source.length : next);
+  }
+
+  const geocoderUiFirst = [
+    ['CG_setup', 'CG_getTargetSheet_'],
+    ['CG_testAddress', 'CG_getTargetSheet_'],
+    ['CG_runBatchFromMenu', 'CG_processBatch_'],
+    ['CG_retryFailed', 'CG_getTargetSheet_'],
+    ['CG_startAuto', 'CG_installNightlyAutomation_'],
+    ['CG_stopAuto', 'CG_stopAuto_']
+  ];
+  const geocoderUiFailures = geocoderUiFirst.filter(([name, action]) => {
+    const body = functionSource(geocoder, name);
+    return !body || body.indexOf('SpreadsheetApp.getUi()') < 0 ||
+      body.indexOf('SpreadsheetApp.getUi()') > body.indexOf(action);
+  });
+  if (geocoderUiFailures.length || !geocoder.includes('function CG_isOwnTrigger_(event)') ||
+      !geocoder.includes('if (!CG_isOwnTrigger_(e)) return;')) {
+    fail('Geocoder privileged entry points', 'Menu handlers must verify spreadsheet UI context before changes, and the time trigger must verify its installed trigger ID.');
+  } else {
+    pass('Geocoder menu actions require spreadsheet UI context and scheduled trigger identity');
+  }
+
+  const snapshotUiFirst = [
+    ['CV_enableDailyMapRefresh', 'CV_disableDailyMapRefresh_'],
+    ['CV_disableDailyMapRefresh', 'CV_disableDailyMapRefresh_'],
+    ['CV_refreshCustomerMapSnapshotFromMenu', 'CV_refreshCustomerMapSnapshot_']
+  ];
+  const snapshotUiFailures = snapshotUiFirst.filter(([name, action]) => {
+    const body = functionSource(backend, name);
+    return !body || body.indexOf('SpreadsheetApp.getUi()') < 0 ||
+      body.indexOf('SpreadsheetApp.getUi()') > body.indexOf(action);
+  });
+  if (snapshotUiFailures.length ||
+      !backend.includes('function CV_refreshCustomerMapSnapshot(e)') ||
+      !backend.includes('trigger.getUniqueId()') ||
+      !backend.includes('return CV_refreshCustomerMapSnapshot_();')) {
+    fail('Dashboard maintenance entry points', 'Snapshot menu actions must require spreadsheet UI context and scheduled execution must verify its trigger ID.');
+  } else {
+    pass('Dashboard maintenance actions require spreadsheet UI context and scheduled trigger identity');
+  }
+
   if (!geocoder.includes('LockService.getScriptLock()') ||
       geocoder.includes('LockService.getDocumentLock()') ||
       !geocoder.includes('sheet.getRange(row, cols.latitude, 1, 2).setValues') ||
