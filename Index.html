@@ -426,6 +426,22 @@
     @media (max-width:760px) {.theme-toggle-label{display:none}.theme-toggle{width:36px;padding:0}}
     @media (prefers-reduced-motion:reduce) {#chartPanel .dual-chart-card{transition:none}}
 
+  
+    /* Main-branch contrast corrections: coverage metrics and semantic status labels. */
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-metrics strong {
+      color:#F0F6FC!important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-percent {
+      color:#8FE2B5!important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-metrics .coverage-unit-total {
+      border-left-color:rgba(170,198,220,.24)!important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel td[style*="#587529"] {color:#B7E28A!important;}
+    :root[data-theme="dark"] #visitSummaryPanel td[style*="#F4BE38"] {color:#FFD36E!important;}
+    :root[data-theme="dark"] #visitSummaryPanel td[style*="#6D0808"] {color:#FF9292!important;}
+    :root[data-theme="dark"] #visitSummaryPanel .summary-count-btn:disabled {color:#71869A!important;}
+
   </style>
 </head>
 <body>
@@ -1159,6 +1175,10 @@
     function renderSingleTrendChart(canvasId, oldChart, labels, series, dimension) {
       if (oldChart) oldChart.destroy();
       const ctx = document.getElementById(canvasId).getContext('2d');
+      const darkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+      const axisTextColor = darkTheme ? '#C7D8E7' : '#7C8797';
+      const legendTextColor = darkTheme ? '#D6E4F0' : '#657080';
+      const gridLineColor = darkTheme ? 'rgba(173,196,216,.16)' : '#EEF1F4';
       const datasets = (series.datasets || []).map(function (dataset, index) {
         const key = String(dataset.label || '').toLowerCase().replace(/[\s_-]+/g, '');
         const color = dimension === 'status'
@@ -1182,12 +1202,12 @@
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, boxHeight: 7, padding: 12, color: '#657080', font: { size: 10 } } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 7, boxHeight: 7, padding: 12, color: legendTextColor, font: { size: 10 } } },
             tooltip: { callbacks: { label: function (context) { return context.dataset.label + ': ' + formatNumber(context.parsed.y || 0) + ' kunjungan'; } } }
           },
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { color: '#7C8797', font: { size: 10 } }, border: { display: false } },
-            y: { stacked: true, beginAtZero: true, grid: { color: '#EEF1F4' }, ticks: { precision: 0, color: '#7C8797', font: { size: 10 } }, border: { display: false } }
+            x: { stacked: true, grid: { display: false }, ticks: { color: axisTextColor, font: { size: 10 } }, border: { display: false } },
+            y: { stacked: true, beginAtZero: true, grid: { color: gridLineColor }, ticks: { precision: 0, color: axisTextColor, font: { size: 10 } }, border: { display: false } }
           }
         }
       });
