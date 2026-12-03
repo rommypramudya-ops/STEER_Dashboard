@@ -189,6 +189,8 @@ if (backend) {
     'getDashboardData_',
     'getAcknowledgementSummarySegmentData_',
     'getStatusSummarySegmentData_',
+    'getAcknowledgementSummarySegmentDataLegacy_',
+    'getStatusSummarySegmentDataLegacy_',
     'diagnoseSource_',
     'diagnoseJsonCache_',
     'rebuildJsonCache_',
@@ -213,6 +215,27 @@ if (backend) {
       missingPrivateHelpers.join(', ') + '; still publicly exposed: ' + exposedHelpers.join(', '));
   } else {
     pass('Apps Script maintenance and legacy helpers are private from google.script.run');
+  }
+
+  const declaredFunctions = [...backend.matchAll(/^\\s*function\\s+([A-Za-z0-9_$]+)\\s*\\(/gm)].map((match) => match[1]);
+  const duplicateFunctions = [...new Set(declaredFunctions.filter((name, index) => declaredFunctions.indexOf(name) !== index))];
+  if (duplicateFunctions.length) {
+    fail('Backend function declarations', 'Duplicate function names: ' + duplicateFunctions.join(', '));
+  } else {
+    pass('Backend function declarations are unique');
+  }
+
+  const summaryEndpointStart = backend.indexOf('function getVisitSummaryCustomers(filters)');
+  const summaryEndpointEnd = backend.indexOf('\\nfunction refreshDashboardData(', summaryEndpointStart);
+  const summaryEndpoint = summaryEndpointStart >= 0 && summaryEndpointEnd >= 0
+    ? backend.slice(summaryEndpointStart, summaryEndpointEnd)
+    : '';
+  if (!summaryEndpoint.includes('LockService.getScriptLock()') ||
+      !summaryEndpoint.includes('lock.tryLock(30000)') ||
+      !summaryEndpoint.includes('lock.releaseLock()')) {
+    fail('Summary-index manifest concurrency', 'Lazy summary-index writes must share the script lock with source sync and snapshot jobs.');
+  } else {
+    pass('Summary-index manifest writes are serialized');
   }
 
   if (!backend.includes("if (message.indexOf('Data pelanggan tidak ditemukan:') !== 0) throw error;")) {
