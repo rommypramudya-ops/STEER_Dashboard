@@ -608,13 +608,13 @@
         return String(m.customerCode || '').toLowerCase().includes(query) || String(m.customerName || '').toLowerCase().includes(query);
       });
       allMarkers = visible;
-      const categoryValues = unique(visible.map(function (m) { return markerCategory(m, colorBy); })).sort();
+      const mappable = visible.filter(function (m) { return typeof m.lat === 'number' && typeof m.lng === 'number'; });
+      const categoryValues = unique(mappable.map(function (m) { return markerCategory(m, colorBy); })).sort();
       const categoryColors = makeCategoryColors(categoryValues, colorBy);
       const bounds = [];
       const markerBatch = [];
 
-      visible.forEach(function (m) {
-        if (typeof m.lat !== 'number' || typeof m.lng !== 'number') return;
+      mappable.forEach(function (m) {
         const category = markerCategory(m, colorBy);
         const color = m.isVisitedInFilter === false ? '#8A94A6' : (categoryColors[category] || BRAND.blue);
         const icon = L.divIcon({
@@ -636,9 +636,10 @@
       if (markerBatch.length) markerLayer.addLayers(markerBatch);
       renderLegend(categoryValues, categoryColors);
       const mapMonthLabel = document.getElementById('mapMonthFilter').value === 'ALL' ? 'Semua riwayat' : (document.getElementById('mapMonthFilter').selectedOptions[0]?.textContent || '');
-      const visitedOnMap = visible.filter(function (m) { return m.isVisitedInFilter !== false; }).length;
-      const unvisitedOnMap = visible.length - visitedOnMap;
-      document.getElementById('mapSubtitle').textContent = visible.length + ' customer master ber-GPS · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi · ' + mapMonthLabel;
+      const visitedOnMap = mappable.filter(function (m) { return m.isVisitedInFilter !== false; }).length;
+      const unvisitedOnMap = mappable.length - visitedOnMap;
+      const noGpsVisible = visible.length - mappable.length;
+      document.getElementById('mapSubtitle').textContent = mappable.length + ' marker ber-GPS · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi' + (noGpsVisible ? ' · ' + noGpsVisible + ' tanpa GPS' : '') + ' · ' + mapMonthLabel;
       const warning = document.getElementById('gpsWarning');
       const mapData = latestDashboardData ? (latestDashboardData.map || latestDashboardData.kpi || {}) : {};
       const noGps = mapData.customersWithoutGps || 0;
