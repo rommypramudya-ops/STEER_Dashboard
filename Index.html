@@ -2252,7 +2252,45 @@
     }
 
 
-</style>
+
+    /* Coverage units: show unit cards side-by-side instead of a vertical list. */
+    .coverage-unit-list {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      align-items: stretch;
+      gap: 8px !important;
+    }
+    .coverage-unit-row {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 7px !important;
+      min-width: 0;
+      padding: 10px !important;
+    }
+    .coverage-unit-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .coverage-unit-ident {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .coverage-unit-ident span {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 390px) {
+      .coverage-unit-list { gap: 6px !important; }
+      .coverage-unit-row { padding: 8px !important; }
+    }
+
+  </style>
 </head>
 <body>
   <div class="loading" id="loading"><div class="loading-card"><span class="spinner"></span><span id="loadingMessage">Memuat dashboard dari JSON cache...</span></div></div>
@@ -2672,7 +2710,9 @@
       const exists = items.some(function (item) { return item.value === selectedValue; });
       const prefix = select.getAttribute('data-prefix') || '';
       select.innerHTML = items.map(function (item) {
-        const text = prefix ? (item.label === 'ALL' ? prefix : prefix + ' : ' + item.label) : item.label;
+        // Keep the filter name only on the unfiltered/default option.
+        // Selected values should remain concise, e.g. "Jan 2026".
+        const text = item.label === 'ALL' && prefix ? prefix : item.label;
         return '<option value="' + escapeAttr(item.value) + '">' + escapeHtml(text) + '</option>';
       }).join('');
       select.value = exists ? selectedValue : 'ALL';
