@@ -18,7 +18,7 @@ Customer Visit Dashboard built with Google Apps Script, Google Sheets, Google Dr
 
 The current source is configured for the company spreadsheet and the existing JSON cache folder. The dashboard's active Web App URL is configured in `CV_CONFIG.DASHBOARD_URL`.
 
-**Do not put customer records, JSON cache files, OAuth tokens, or `.clasprc.json` in this repository.** The repository is private, but source/data handling must still comply with company policy. Keep the JSON cache in the configured company Google Drive folder.
+**This repository is public.** Its source code, configured spreadsheet/cache identifiers, and deployment URL are visible to anyone. Those identifiers are not authentication credentials, and Google permissions still control access, but they disclose internal project metadata. Do not put customer records, JSON cache files, OAuth tokens, or `.clasprc.json` in this repository. Consider moving spreadsheet and cache-folder IDs into Apps Script Script Properties in a separate hardening change, after planning the one-time configuration migration.
 
 ## GitHub validation
 
@@ -82,17 +82,16 @@ Existing manually populated coordinates are preserved. Rows successfully geocode
 
 ## Deployment policy
 
-Production deployment is **manual only**. The workflow does not run on `push` or pull request. A maintainer must manually start `Deploy Apps Script` and set `confirm_production` to `true`.
+Apps Script source synchronization is **manual only**. The `Push STEER Dashboard source to Apps Script` workflow runs only through `workflow_dispatch`; the operator must set `confirm_push` to `true`. It validates the source and runs `clasp push --force`. It does **not** create or update a Web App deployment.
 
 The deployment workflow:
 1. Re-validates the source.
 2. Installs clasp in the hosted GitHub runner.
 3. Writes the two GitHub secrets to temporary files.
-4. Pushes the repository's Apps Script files.
-5. Updates the existing Web App deployment ID so the current Web App URL remains unchanged.
-6. Removes temporary credential files.
+4. Pushes the repository's Apps Script files with `clasp push --force`.
+5. Removes temporary credential files.
 
-**Important:** `clasp push --force` replaces the remote Apps Script project files with the files selected by `.claspignore`. Review changes and run CI before triggering production deployment. Do not make uncommitted production edits directly in the Apps Script editor after GitHub becomes the source of truth.
+**Important:** `clasp push --force` replaces the remote Apps Script project files with the files selected by `.claspignore`. Review changes and run validation before triggering the push. After source push, test with the Apps Script `/dev` URL. Only after successful testing should a maintainer manually create a new version of the existing Web App deployment in Apps Script. Do not assume a source push updates the production `/exec` deployment.
 
 The deployment workflow is a technical scaffold. Do not run it until the Script ID is verified, both repository secrets are configured, and the account/company policy explicitly permits this access.
 
