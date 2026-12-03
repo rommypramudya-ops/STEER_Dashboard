@@ -71,8 +71,11 @@
     .map-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
     .map-tools .filter-field { min-width: 112px; }
     .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 7px; font-size: 10px; }
-    .map-tools .map-dimension-filter { flex: 0 1 132px; min-width: 112px; }
-    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; }
+    .map-tools .map-dimension-filter { flex: 1 1 158px; min-width: 150px; }
+    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; font-size: 11px; padding: 0 9px; }
+    .kpi-clickable { cursor: pointer; transition: border-color .15s, transform .15s; }
+    .kpi-clickable:hover { border-color: var(--blue); transform: translateY(-1px); }
+    .kpi-clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
     .map-tools .search-wrap { width: 190px; }
     .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; margin-top: 11px; min-height: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; color: #596273; font-size: 10px; }
@@ -220,8 +223,8 @@
     <section class="kpis">
       <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div></div>
       <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
-      <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Pelanggan dengan GPS valid pada peta</div></div>
-      <div class="panel kpi"><div class="kpi-label">CUSTOMER TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Koordinat GPS berdasarkan geocoding alamat customer master</div></div>
+      <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS valid</div></div>
+      <div class="panel kpi kpi-clickable" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid"><div class="kpi-label">CUSTOMER TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS tidak valid · Klik untuk detail</div></div>
     </section>
 
     <section class="map-layout">
@@ -341,6 +344,10 @@
         if (event.target.id === 'summaryCustomerModal') closeSummaryCustomerModal();
       });
       document.getElementById('summaryCustomerSearch').addEventListener('input', filterSummaryCustomerList);
+      document.getElementById('kpiNoGpsCard').addEventListener('click', openInvalidGpsCustomerModal);
+      document.getElementById('kpiNoGpsCard').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openInvalidGpsCustomerModal(); }
+      });
       document.getElementById('customerProfileModalClose').addEventListener('click', closeSummaryCustomerProfile);
       document.getElementById('customerProfileModal').addEventListener('click', function (event) {
         if (event.target.id === 'customerProfileModal') closeSummaryCustomerProfile();
@@ -797,12 +804,12 @@
       }
     }
 
-    function openSummaryCustomerProfile(customerLookupKey) {
+    function openSummaryCustomerProfile(customerLookupKey, unit) {
       if (!customerLookupKey) return;
       document.getElementById('customerProfileModal').classList.add('show');
       document.getElementById('customerProfileModalSubtitle').textContent = 'Memuat profil dan riwayat kunjungan...';
       document.getElementById('customerProfileModalContent').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil pelanggan...</div>';
-      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent', '');
+      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent', unit || '');
     }
 
     function closeSummaryCustomerProfile() {
@@ -904,6 +911,7 @@
 
     let summaryCustomerRows = [];
     let summaryCustomerRequest = 0;
+    let summaryCustomerListMode = 'summary';
 
     function handleSummaryCellClick(event) {
       const button = event.target.closest('[data-summary-cell]');
@@ -918,6 +926,7 @@
 
     function openSummaryCustomerModal(filters) {
       const request = ++summaryCustomerRequest;
+      summaryCustomerListMode = 'summary';
       window.__cvLastSummaryCustomerFilters = Object.assign({}, filters);
       summaryCustomerRows = [];
       const monthLabel = valueOf('summaryMonthFilter') === 'ALL'
@@ -995,17 +1004,51 @@
       let html = '';
       rows.forEach(function (item) {
         const lookupKey = item.customerLookupKey || item.customerCode || '';
-        html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
+        const invalidMode = summaryCustomerListMode === 'invalidGps';
+        html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '" data-customer-unit="' + escapeAttr(item.unit || '') + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
           (item.customerCode ? '<div class="customer-modal-code">' + escapeHtml(item.customerCode) + '</div>' : '') +
-          '</div><div class="customer-modal-count">' + formatNumber(item.visitCount || 0) + ' kunjungan' +
-          (item.latestVisitDate ? '<br>Terakhir: ' + escapeHtml(item.latestVisitDate) : '') + '</div></button>';
+          '</div><div class="customer-modal-count">' + formatNumber(invalidMode ? item.invalidVisitCount : item.visitCount) + (invalidMode ? ' GPS tidak valid' : ' kunjungan') +
+          ((invalidMode ? item.latestInvalidVisitDate : item.latestVisitDate) ? '<br>Terakhir: ' + escapeHtml(invalidMode ? item.latestInvalidVisitDate : item.latestVisitDate) : '') + '</div></button>';
       });
       document.getElementById('summaryCustomerModalList').innerHTML = html;
       document.getElementById('summaryCustomerModalList').querySelectorAll('[data-customer-key]').forEach(function (button) {
         button.addEventListener('click', function () {
-          openSummaryCustomerProfile(button.getAttribute('data-customer-key'));
+          openSummaryCustomerProfile(button.getAttribute('data-customer-key'), button.getAttribute('data-customer-unit'));
         });
       });
+    }
+
+    function openInvalidGpsCustomerModal() {
+      const request = ++summaryCustomerRequest;
+      summaryCustomerListMode = 'invalidGps';
+      summaryCustomerRows = [];
+      const month = valueOf('mapMonthFilter') || 'ALL';
+      const monthLabel = month === 'ALL'
+        ? 'Semua bulan'
+        : (document.getElementById('mapMonthFilter').selectedOptions[0].textContent || month);
+      document.getElementById('summaryCustomerModalTitle').textContent = 'Customer dengan Kunjungan GPS Tidak Valid';
+      document.getElementById('summaryCustomerModalSubtitle').textContent = monthLabel + ' · Memuat daftar customer...';
+      document.getElementById('summaryCustomerSearch').value = '';
+      document.getElementById('summaryCustomerModalList').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat daftar customer...</div>';
+      document.getElementById('summaryCustomerModal').classList.add('show');
+      document.getElementById('summaryCustomerSearch').focus();
+      google.script.run
+        .withSuccessHandler(function (data) {
+          if (request !== summaryCustomerRequest) return;
+          summaryCustomerRows = data && data.customers ? data.customers : [];
+          document.getElementById('summaryCustomerModalSubtitle').textContent =
+            formatNumber((data && data.totalInvalidGpsVisits) || 0) + ' kunjungan GPS tidak valid · ' +
+            formatNumber((data && data.uniqueCustomers) || 0) + ' customer unik · ' + monthLabel;
+          filterSummaryCustomerList();
+        })
+        .withFailureHandler(function (error) {
+          if (request !== summaryCustomerRequest) return;
+          document.getElementById('summaryCustomerModalSubtitle').textContent = 'Tidak dapat memuat daftar customer';
+          document.getElementById('summaryCustomerModalList').innerHTML =
+            '<div class="customer-modal-empty">Gagal memuat daftar: ' +
+            escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
+        })
+        .getInvalidGpsVisitCustomers(month);
     }
 
     function closeSummaryCustomerModal() {
