@@ -69,10 +69,14 @@
       address: customer.masterAddress,
       visitAddress: customer.masterAddress,
       masterAddress: customer.masterAddress,
-      visitCoordinates: coordinate(
-        customer.masterCoordinates.lat + ((i % 11) - 5) * 0.00035,
-        customer.masterCoordinates.lng + ((i % 13) - 6) * 0.00032
-      ),
+      // Deterministic invalid-GPS samples let the standalone dashboard exercise
+      // the same visit-GPS quality KPIs as the GAS version.
+      visitCoordinates: i % 23 === 0
+        ? null
+        : (i % 127 === 0 ? { lat: 0, lng: 0 } : coordinate(
+            customer.masterCoordinates.lat + ((i % 11) - 5) * 0.00035,
+            customer.masterCoordinates.lng + ((i % 13) - 6) * 0.00032
+          )),
       masterCoordinates: customer.masterCoordinates,
       receivable: 15000000 + ((i * 7919) % 85000000),
       notes: 'Data fiktif untuk pengujian dashboard.'
