@@ -891,6 +891,171 @@
       .map-alert-action { transition: none !important; transform: none !important; }
     }
 
+  
+    /* V4 coverage + data-matrix refinement: presentation only; map marker palette untouched. */
+    .visit-summary-grid {
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.38fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    .visit-summary-grid > .summary-panel {
+      min-height: 318px;
+      height: 100%;
+      padding: 17px 18px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .visit-summary-grid > .summary-panel::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 3px;
+      background: linear-gradient(90deg,var(--blue),rgba(41,171,224,.12));
+      pointer-events: none;
+    }
+    #visitSummaryPanel::before {
+      background: linear-gradient(90deg,var(--green),var(--lime),rgba(166,206,58,.12));
+    }
+    .coverage-panel .section-heading,
+    #visitSummaryPanel .segment-header {
+      margin-bottom: 13px;
+      flex: 0 0 auto;
+    }
+    .coverage-panel .section-title,
+    #visitSummaryPanel .section-title {
+      font-size: 14px;
+      letter-spacing: -.2px;
+    }
+    .summary-coverage-note { margin-top: 3px; font-size: 10px; }
+    .coverage-breakdown {
+      display: grid;
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+      align-items: center;
+      gap: 13px;
+      flex: 1;
+      min-height: 0;
+    }
+    .coverage-overview {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #E3EDF5;
+      border-radius: 13px;
+      background: linear-gradient(145deg,#F7FBFE 0%,#EFF7FC 100%);
+      min-height: 174px;
+    }
+    .coverage-donut {
+      position: relative;
+      flex: 0 0 112px;
+      width: 112px;
+      height: 112px;
+    }
+    .coverage-donut svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+    .coverage-donut circle { fill: none; stroke-width: 9; }
+    .coverage-donut-track { stroke: #DCE8F0; }
+    .coverage-donut-value {
+      stroke: var(--green);
+      stroke-linecap: round;
+      filter: drop-shadow(0 2px 3px rgba(5,135,67,.18));
+      transition: stroke-dasharray .35s ease;
+    }
+    .coverage-donut-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+    }
+    .coverage-donut-center strong { color: var(--navy); font-size: 23px; font-weight: 850; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+    .coverage-donut-center span { color: #718096; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .65px; margin-top: 4px; }
+    .coverage-overview-stats { min-width: 0; flex: 1; }
+    .coverage-total-label { color: #718096; font-size: 9px; font-weight: 800; letter-spacing: .8px; }
+    .coverage-total-count { color: var(--navy); font-size: 19px; font-weight: 850; letter-spacing: -.6px; margin: 5px 0 11px; white-space: nowrap; }
+    .coverage-total-count span { color: #8791A1; font-size: 10px; font-weight: 600; letter-spacing: 0; }
+    .coverage-stat-line { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: #687589; font-size: 9px; white-space: nowrap; }
+    .coverage-stat-line strong { color: var(--navy); margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .coverage-stat-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--green); }
+    .coverage-stat-dot.remaining { background: #C9D6E2; }
+    .coverage-unit-list { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+    .coverage-unit-row {
+      display: grid;
+      grid-template-columns: minmax(95px,.78fr) minmax(0,1.22fr);
+      align-items: center;
+      gap: 9px;
+      padding: 12px 11px;
+      border: 1px solid #E6EDF3;
+      border-radius: 11px;
+      background: #FFFFFF;
+      min-width: 0;
+    }
+    .coverage-unit-ident { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .coverage-unit-ident strong { color: var(--navy); font-size: 12px; font-weight: 850; }
+    .coverage-unit-ident span { color: #8791A1; font-size: 9px; line-height: 1.35; }
+    .coverage-unit-progress { min-width: 0; }
+    .coverage-unit-progress-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; color: #64748B; font-size: 9px; }
+    .coverage-unit-progress-meta strong { color: var(--navy); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .coverage-unit-row .coverage-track { height: 7px; margin-top: 7px; background: #EDF1F5; }
+    .coverage-unit-row .coverage-fill { background: linear-gradient(90deg,#29ABE0,#058743); }
+    .coverage-unit-row.green .coverage-fill { background: linear-gradient(90deg,#A6CE3A,#058743); }
+    .coverage-unit-foot { color: #98A2B1; font-size: 9px; margin-top: 5px; }
+    #visitSummaryPanel .segment-header { gap: 9px; }
+    #visitSummaryPanel .segment-title-row { min-height: 22px; }
+    #visitSummaryPanel .segment-controls { justify-content: flex-end; }
+    #visitSummaryPanel .segment-controls .filter-field { flex: 0 0 138px; min-width: 138px; }
+    #visitSummaryPanel .segment-controls select { height: 30px; border-radius: 8px; background: #F8FAFC; }
+    #visitSummaryPanel .summary-table-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid #E6EDF3; border-radius: 11px; background: #FFFFFF; }
+    #visitSummaryPanel table { min-width: 430px; border-collapse: separate; border-spacing: 0; }
+    #visitSummaryPanel th { position: sticky; top: 0; z-index: 1; padding: 10px 9px; color: #738196; background: #F5F8FB; border-bottom: 1px solid #E3EAF1; font-size: 8px; letter-spacing: .55px; }
+    #visitSummaryPanel td { padding: 8px 9px; color: #586579; border-bottom: 1px solid #EEF2F6; font-size: 10px; }
+    #visitSummaryPanel tbody tr:hover td { background: #F8FBFD; }
+    #visitSummaryPanel .unit-label { color: #20324B; font-size: 10px; font-weight: 850; }
+    #visitSummaryPanel td[style*="font-weight"] { font-size: 9px; }
+    #visitSummaryPanel .summary-count-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 29px;
+      padding: 4px 6px;
+      margin: -4px -3px;
+      border-radius: 6px;
+      color: #176D9B;
+      background: #EDF7FC;
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 850;
+      transition: background .15s ease, transform .15s ease;
+    }
+    #visitSummaryPanel .summary-count-btn:hover { background: #DDF0F9; transform: translateY(-1px); }
+    #visitSummaryPanel .summary-count-btn:disabled { color: #B5BFCA; background: #F6F8FA; }
+    #visitSummaryPanel .table-total td { color: var(--navy); background: #EFF6FA; border-top: 1px solid #DCE8F0; font-weight: 850; }
+    #visitSummaryPanel .table-total .summary-count-btn { color: #075F8A; background: #DCEFF8; }
+    @media (max-width: 1120px) {
+      .visit-summary-grid { grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); }
+      .coverage-breakdown { grid-template-columns: 1fr; }
+      .coverage-overview { min-height: 140px; }
+      .coverage-unit-list { gap: 7px; }
+    }
+    @media (max-width: 760px) {
+      .visit-summary-grid { grid-template-columns: 1fr; }
+      .visit-summary-grid > .summary-panel { min-height: 0; height: auto; }
+      .coverage-breakdown { grid-template-columns: 1fr; }
+      .coverage-overview { min-height: 0; }
+      #visitSummaryPanel .summary-table-wrap { max-height: 420px; }
+    }
+    @media (max-width: 420px) {
+      .coverage-overview { gap: 9px; padding: 10px; }
+      .coverage-donut { flex-basis: 96px; width: 96px; height: 96px; }
+      .coverage-donut-center strong { font-size: 20px; }
+      .coverage-total-count { font-size: 16px; }
+      .coverage-unit-row { grid-template-columns: 82px minmax(0,1fr); padding: 10px 8px; }
+    }
+
   </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
@@ -1373,42 +1538,48 @@
         container.innerHTML = '<div class="coverage-loading">Data cakupan per unit belum tersedia.</div>';
         return;
       }
+
+      const visitedTotal = Number(coverage.visitedCustomers || 0);
+      const masterTotal = Number(coverage.totalCustomers || 0);
+      const remainingTotal = Math.max(0, masterTotal - visitedTotal);
+      const totalPercent = Math.max(0, Math.min(100, Number(coverage.coveragePercent || 0)));
+      const circumference = 2 * Math.PI * 43;
+      const dash = circumference * totalPercent / 100;
       const unitOrder = [
-        { key: 'FSDA', label: 'SDA — Feedmill Sidoarjo' },
-        { key: 'FBLJ', label: 'BLJ — Feedmill Balaraja' }
+        { key: 'FSDA', short: 'SDA', label: 'Feedmill Sidoarjo', tone: 'blue' },
+        { key: 'FBLJ', short: 'BLJ', label: 'Feedmill Balaraja', tone: 'green' }
       ];
-      let html = '<div class="coverage-unit-grid">';
+
+      let html = '<div class="coverage-overview">' +
+        '<div class="coverage-donut" role="img" aria-label="Cakupan seluruh unit ' + totalPercent.toFixed(1) + ' persen">' +
+          '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+            '<circle class="coverage-donut-track" cx="50" cy="50" r="43"></circle>' +
+            '<circle class="coverage-donut-value" cx="50" cy="50" r="43" stroke-dasharray="' + dash.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
+          '</svg>' +
+          '<div class="coverage-donut-center"><strong>' + totalPercent.toFixed(1) + '%</strong><span>Coverage</span></div>' +
+        '</div>' +
+        '<div class="coverage-overview-stats">' +
+          '<div class="coverage-total-label">TOTAL SELURUH UNIT</div>' +
+          '<div class="coverage-total-count">' + formatNumber(visitedTotal) + '<span> / ' + formatNumber(masterTotal) + ' customer</span></div>' +
+          '<div class="coverage-stat-line"><i class="coverage-stat-dot visited"></i><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
+          '<div class="coverage-stat-line"><i class="coverage-stat-dot remaining"></i><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="coverage-unit-list">';
       unitOrder.forEach(function (definition) {
         const unit = units[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
         const visited = Number(unit.visited || 0);
         const total = Number(unit.total || 0);
         const remaining = Math.max(0, total - visited);
-        const percent = Number(unit.coveragePercent || 0);
-        html += '<section class="coverage-unit-card">' +
-          '<div class="coverage-unit-heading">' + definition.label + '</div>' +
-          '<div class="coverage-unit-metrics">' +
-            '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visited) + '</strong></div>' +
-            '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remaining) + '</strong></div>' +
-            '<div class="coverage-unit-total"><span>Total Customer</span><strong>' + formatNumber(total) + '</strong></div>' +
-          '</div>' +
-          '<div class="coverage-track"><div class="coverage-fill" style="width:' + Math.max(0, Math.min(100, percent)) + '%"></div></div>' +
-          '<div class="coverage-percent">' + percent.toFixed(1) + '% cakupan</div>' +
-          '</section>';
-      });
-      const visitedTotal = Number(coverage.visitedCustomers || 0);
-      const masterTotal = Number(coverage.totalCustomers || 0);
-      const remainingTotal = Math.max(0, masterTotal - visitedTotal);
-      const totalPercent = Number(coverage.coveragePercent || 0);
-      html += '</div><div class="coverage-grand-total">' +
-        '<div class="coverage-grand-heading">TOTAL SELURUH UNIT</div>' +
-        '<div class="coverage-grand-metrics">' +
-          '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
-          '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
-          '<div><span>Total Customer</span><strong>' + formatNumber(masterTotal) + '</strong></div>' +
-        '</div>' +
-        '<div class="coverage-track"><div class="coverage-fill" style="width:' + Math.max(0, Math.min(100, totalPercent)) + '%"></div></div>' +
-        '<div class="coverage-percent">' + totalPercent.toFixed(1) + '% cakupan</div>' +
+        const percent = Math.max(0, Math.min(100, Number(unit.coveragePercent || 0)));
+        html += '<div class="coverage-unit-row ' + definition.tone + '">' +
+          '<div class="coverage-unit-ident"><strong>' + definition.short + '</strong><span>' + definition.label + '</span></div>' +
+          '<div class="coverage-unit-progress"><div class="coverage-unit-progress-meta"><span>' + formatNumber(visited) + ' / ' + formatNumber(total) + ' customer</span><strong>' + percent.toFixed(1) + '%</strong></div>' +
+          '<div class="coverage-track"><div class="coverage-fill" style="width:' + percent + '%"></div></div>' +
+          '<div class="coverage-unit-foot">' + formatNumber(remaining) + ' belum dikunjungi</div></div>' +
         '</div>';
+      });
+      html += '</div>';
       container.innerHTML = html;
     }
 
