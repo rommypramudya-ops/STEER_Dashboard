@@ -14,6 +14,13 @@ async function main() {
   const window = { setTimeout: setTimeout };
   const context = vm.createContext({ window: window, console: console, Map: Map, Set: Set, Date: Date, Promise: Promise, Number: Number, String: String, Array: Array, Object: Object, Math: Math });
   vm.runInContext(mockSource, context, { filename: 'mock-data.js' });
+  const fallbackCustomer = window.STEER_MOCK_DATA.customers.find(function (customer) { return customer.visitCount >= 2; });
+  const fallbackCustomerVisits = window.STEER_MOCK_DATA.visits
+    .filter(function (visit) { return visit.customerCode === fallbackCustomer.customerCode; })
+    .sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId)); });
+  const latestVisitWithoutGps = fallbackCustomerVisits[0];
+  const expectedFallbackGpsVisit = fallbackCustomerVisits.find(function (visit) { return !!visit.visitCoordinates; });
+  latestVisitWithoutGps.visitCoordinates = null;
   vm.runInContext(apiSource, context, { filename: 'steer-api.js' });
   const api = window.STEER_API;
   assert.ok(api, 'STEER_API must be initialized');
@@ -35,17 +42,20 @@ async function main() {
   assert.equal(allMap.totalVisits, 500);
   assert.equal(allMap.customersWithoutGps, 0);
 
-  const latestByCustomer = new Map();
+  const latestValidGpsByCustomer = new Map();
   window.STEER_MOCK_DATA.visits.forEach(function (visit) {
-    const old = latestByCustomer.get(visit.customerCode);
-    if (!old || visit.visitDate >= old.visitDate) latestByCustomer.set(visit.customerCode, visit);
+    if (!visit.visitCoordinates) return;
+    const old = latestValidGpsByCustomer.get(visit.customerCode);
+    const isLater = !old || visit.visitDate > old.visitDate ||
+      (visit.visitDate === old.visitDate && visit.visitId > old.visitId);
+    if (isLater) latestValidGpsByCustomer.set(visit.customerCode, visit);
   });
   allMap.markers.forEach(function (marker) {
-    const latest = latestByCustomer.get(marker.customerCode);
-    if (latest) {
+    const latestValidGps = latestValidGpsByCustomer.get(marker.customerCode);
+    if (latestValidGps) {
       assert.equal(marker.coordinateSource, 'Visit GPS');
-      assert.equal(marker.lat, latest.visitCoordinates.lat);
-      assert.equal(marker.lng, latest.visitCoordinates.lng);
+      assert.equal(marker.lat, latestValidGps.visitCoordinates.lat);
+      assert.equal(marker.lng, latestValidGps.visitCoordinates.lng);
     } else {
       assert.equal(marker.coordinateSource, 'Customer Master Geocoding');
     }
@@ -93,6 +103,11 @@ async function main() {
   assert.ok(visitedProfile.customer.latestGps);
   assert.ok(visitedProfile.history[0].visitCoordinates);
 
+  const fallbackProfile = await api.getCustomerProfileByMarker(fallbackCustomer.customerCode, fallbackCustomer.unit);
+  assert.equal(fallbackProfile.history[0].visitCoordinates, null, 'latest visit is allowed to have no GPS');
+  assert.ok(fallbackProfile.customer.latestGps, 'older valid visit GPS must remain the selected map/profile GPS');
+  assert.equal(fallbackProfile.customer.latestGpsDate, expectedFallbackGpsVisit.visitDate);
+
   const unvisited = window.STEER_MOCK_DATA.customers.find(c => c.visitCount === 0);
   const unvisitedProfile = await api.getCustomerProfileByMarker(unvisited.customerCode, unvisited.unit);
   assert.equal(unvisitedProfile.unvisited, true);
@@ -101,15 +116,41 @@ async function main() {
   assert.ok(unvisitedProfile.customer.masterCoordinates);
   assert.ok(unvisitedProfile.customer.masterAddress);
 
+  const duplicateWindow = { setTimeout: setTimeout };
+  const duplicateContext = vm.createContext({ window: duplicateWindow, console: console, Map: Map, Set: Set, Date: Date, Promise: Promise, Number: Number, String: String, Array: Array, Object: Object, Math: Math });
+  vm.runInContext(mockSource, duplicateContext, { filename: 'mock-data-duplicate.js' });
+  const duplicateData = duplicateWindow.STEER_MOCK_DATA;
+  const originalCustomer = duplicateData.customers.find(c => c.visitCount > 0);
+  const originalVisit = duplicateData.visits.find(v => v.customerCode === originalCustomer.customerCode);
+  duplicateData.customers.push(Object.assign({}, originalCustomer, { unit: 'DUPLICATE_UNIT' }));
+  duplicateData.visits.push(Object.assign({}, originalVisit, {
+    visitId: 'TEST-DUPLICATE-UNIT',
+    unit: 'DUPLICATE_UNIT',
+    visitDate: '2026-12-03',
+    visitCoordinates: { lat: -6.2, lng: 106.8 }
+  }));
+  vm.runInContext(apiSource, duplicateContext, { filename: 'steer-api-duplicate.js' });
+  const duplicateApi = duplicateWindow.STEER_API;
+  const originalProfile = await duplicateApi.getCustomerProfileByMarker(originalCustomer.customerCode, originalCustomer.unit);
+  const duplicateProfile = await duplicateApi.getCustomerProfileByMarker(originalCustomer.customerCode, 'DUPLICATE_UNIT');
+  assert.equal(originalProfile.historyCount, originalCustomer.visitCount, 'customer history must be isolated by customer code + unit');
+  assert.equal(duplicateProfile.historyCount, 1, 'duplicate customer code in another unit must not merge visit histories');
+  await assert.rejects(
+    duplicateApi.getCustomerProfileByMarker(originalCustomer.customerCode, ''),
+    /Unit harus ditentukan/,
+    'ambiguous code-only lookup must require unit'
+  );
+
   assert.equal(html.includes('google.script'), false, 'frontend must not contain Google Apps Script calls');
   assert.ok(html.indexOf('./mock-data.js') < html.indexOf('./steer-api.js'), 'mock data must load before standalone API');
   const inlineScripts = html.split('<script>').slice(1).map(block => block.split('</script>')[0]);
   inlineScripts.forEach((source, index) => new Function(source));
   console.log('PASS standalone data/API smoke tests');
   console.log('PASS 1,000 customers / 500 visits / 350 visited / 650 unvisited');
-  console.log('PASS latest visit GPS precedence and master-coordinate fallback');
+  console.log('PASS latest valid visit GPS precedence, older-GPS fallback and master-coordinate fallback');
   console.log('PASS KPI, monthly map coverage, status/acknowledgement charts, summary matrix and drill-down filters');
   console.log('PASS visited and unvisited customer profiles');
+  console.log('PASS customer identity isolated by customer code + unit');
   console.log('PASS no Google Apps Script frontend dependency and valid inline JavaScript');
 }
 
