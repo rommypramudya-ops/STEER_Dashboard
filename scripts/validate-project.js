@@ -411,7 +411,8 @@ if (backend && html) {
     pass('Customer master snapshot source context and repair');
   }
 
-  if (!backend.includes('function CV_refreshCustomerMapSnapshot()') ||
+  if (!backend.includes('function CV_refreshCustomerMapSnapshot(e)') ||
+      !backend.includes('function CV_refreshCustomerMapSnapshot_()') ||
       !backend.includes('function CV_enableDailyMapRefresh()') ||
       !backend.includes("nearMinute(10)") ||
       !backend.includes("addItem('Aktifkan refresh map harian (06:10 WIB)'") ||
