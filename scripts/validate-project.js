@@ -217,7 +217,7 @@ if (backend) {
     pass('Apps Script maintenance and legacy helpers are private from google.script.run');
   }
 
-  const declaredFunctions = [...backend.matchAll(/^\\s*function\\s+([A-Za-z0-9_$]+)\\s*\\(/gm)].map((match) => match[1]);
+  const declaredFunctions = [...backend.matchAll(/^\s*function\s+([A-Za-z0-9_$]+)\s*\(/gm)].map((match) => match[1]);
   const duplicateFunctions = [...new Set(declaredFunctions.filter((name, index) => declaredFunctions.indexOf(name) !== index))];
   if (duplicateFunctions.length) {
     fail('Backend function declarations', 'Duplicate function names: ' + duplicateFunctions.join(', '));
@@ -226,7 +226,7 @@ if (backend) {
   }
 
   const summaryEndpointStart = backend.indexOf('function getVisitSummaryCustomers(filters)');
-  const summaryEndpointEnd = backend.indexOf('\\nfunction refreshDashboardData(', summaryEndpointStart);
+  const summaryEndpointEnd = backend.indexOf('\nfunction refreshDashboardData(', summaryEndpointStart);
   const summaryEndpoint = summaryEndpointStart >= 0 && summaryEndpointEnd >= 0
     ? backend.slice(summaryEndpointStart, summaryEndpointEnd)
     : '';
