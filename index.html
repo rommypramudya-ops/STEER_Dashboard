@@ -958,7 +958,7 @@
       rows.forEach(function (item) {
         const lookupKey = item.customerLookupKey || item.customerCode || '';
         html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '" data-customer-unit="' + escapeAttr(item.unit || '') + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
-          (item.customerCode ? '<div class="customer-modal-code">' + escapeHtml(item.customerCode) + '</div>' : '') +
+          (item.customerCode ? '<div class="customer-modal-code">' + escapeHtml(item.customerCode) + (item.unit ? ' · ' + escapeHtml(item.unit) : '') + '</div>' : '') +
           '</div><div class="customer-modal-count">' + formatNumber(item.visitCount || 0) + ' kunjungan' +
           (item.latestVisitDate ? '<br>Terakhir: ' + escapeHtml(item.latestVisitDate) : '') + '</div></button>';
       });
