@@ -1,8 +1,0 @@
-# Keep only Apps Script source and manifest in the remote Apps Script project
-README.md
-README.txt
-CHANGELOG.txt
-package.json
-scripts/**
-.github/**
-.gitignore
