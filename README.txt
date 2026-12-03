@@ -16,7 +16,7 @@ SOURCE CONFIGURATION
    https://drive.google.com/drive/folders/1ph8rlTKZkkO9Kk7BCn0qvunVUTd4cRDt
 6. The account that executes the Web App must have permission to create and update files in that Drive folder.
 7. Save and authorize Sheets + Drive access.
-8. Run diagnoseSource() to validate the source sheet and header map.
+8. Run diagnoseSource_() to validate the source sheet and header map.
 9. Deploy as Web App. Recommended: Execute as the approved owner/service account and restrict access to authorized users.
 10. Open the Web App and click Refresh once. This first refresh creates the function/month JSON cache in the configured Drive folder.
 
@@ -99,13 +99,14 @@ BUSINESS RULES
 
 MAINTENANCE / DIAGNOSTICS
 -------------------------
-- diagnoseSource(): checks source connection, detected header row/columns, current source row and checkpoint.
-- diagnoseJsonCache(): returns cache root URL, monthly manifest and function folder structure.
-- rebuildJsonCache(): force-rebuilds all function/month JSON files after historical corrections or deletions.
+- diagnoseSource_(): checks source connection, detected header row/columns, current source row and checkpoint.
+- diagnoseJsonCache_(): returns cache root URL, monthly manifest and function folder structure.
+- rebuildJsonCache_(): force-rebuilds all function/month JSON files after historical corrections or deletions.
 
 DATA RULES / LIMITATIONS
 ------------------------
-- Incremental sync assumes source rows are appended at the bottom. Edits to old rows, deletions, inserting rows in the middle, or changing historical visit dates are not automatically detected. Run rebuildJsonCache() after such corrections.
+- Incremental sync assumes source rows are appended at the bottom. Edits to old rows, deletions, inserting rows in the middle, or changing historical visit dates are not automatically detected. Run rebuildJsonCache_() after such corrections.
+- Maintenance helpers ending in `_` are intentionally private from `google.script.run`; run them only from the Apps Script editor when needed.
 - The first build into this configured Drive folder is a full extraction because it creates schema version 2 caches. This project uses normalization version 3; when upgrading from the earlier project, the next Refresh automatically performs one full rebuild in place so existing GPS and receivable values are normalized without creating duplicate JSON files.
 - The all-history map needs one CUSTOMER_MAP JSON per month to merge the latest customer position. It does not open SOURCE_VISITS or the summary JSONs.
 - Customer history reads only the JSON shards belonging to the selected customer.
