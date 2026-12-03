@@ -71,12 +71,17 @@
     .map-panel, .detail-panel { padding: 15px; min-width: 0; }
     #map { height: 470px; width: 100%; border-radius: 10px; background: #E9EEF1; border: 1px solid var(--line); z-index: 1; }
     .map-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
-    .map-tools { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
-    .map-tools .filter-field { min-width: 112px; }
-    .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 7px; font-size: 10px; }
-    .map-tools .map-dimension-filter { flex: 0 1 132px; min-width: 112px; }
-    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; }
-    .map-tools .search-wrap { width: 190px; }
+    .map-tools { display: flex; align-items: center; flex-wrap: nowrap; gap: 6px; width: 100%; min-width: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; scrollbar-width: thin; }
+    .map-tools .filter-field { flex: 0 0 auto; min-width: 0; }
+    .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 6px; font-size: 10px; white-space: nowrap; }
+    .map-tools .map-dimension-filter { flex: 0 0 auto; }
+    .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; font-size: 10px; padding: 0 7px; }
+    .map-tools .map-dimension-filter:nth-child(2) { width: 72px; }
+    .map-tools .map-dimension-filter:nth-child(3) { width: 102px; }
+    .map-tools .map-dimension-filter:nth-child(4) { width: 126px; }
+    .map-tools .map-dimension-filter:nth-child(5) { width: 116px; }
+    .map-tools > .filter-field:first-child { width: 76px; }
+    .map-tools .search-wrap { flex: 1 0 200px; width: 200px; min-width: 200px; }
     .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; margin-top: 11px; min-height: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; color: #596273; font-size: 10px; }
     .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
@@ -109,7 +114,26 @@
     .dual-chart-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px; min-width: 0; }
     .dual-chart-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 8px; text-align: center; }
     .chart-wrap { height: 285px; position: relative; }
-    .summary-panel { padding: 16px; min-width: 0; margin-bottom: 14px; }
+    .summary-panel { padding: 16px; min-width: 0; margin-bottom: 0; }
+    .visit-summary-grid { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(0, 1.55fr); gap: 14px; align-items: stretch; margin-bottom: 14px; }
+    .visit-summary-grid > .summary-panel { height: 100%; box-sizing: border-box; }
+    .summary-coverage-note { color: #8791A1; font-size: 10px; line-height: 1.45; margin-top: 5px; }
+    .coverage-breakdown { display: flex; flex-direction: column; gap: 12px; }
+    .coverage-unit-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .coverage-unit-card { border: 1px solid var(--line); border-radius: 10px; padding: 11px; background: #FBFCFD; }
+    .coverage-unit-heading { color: var(--navy); font-size: 11px; font-weight: 800; margin-bottom: 9px; }
+    .coverage-unit-metrics, .coverage-grand-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .coverage-unit-metrics > div, .coverage-grand-metrics > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .coverage-unit-metrics span, .coverage-grand-metrics span { color: var(--muted); font-size: 10px; }
+    .coverage-unit-metrics strong, .coverage-grand-metrics strong { color: var(--navy); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .coverage-unit-metrics .coverage-unit-total { border-left: 1px solid var(--line); padding-left: 9px; }
+    .coverage-track { height: 6px; overflow: hidden; border-radius: 999px; background: #E9EEF2; margin-top: 9px; }
+    .coverage-fill { height: 100%; border-radius: inherit; background: var(--green); }
+    .coverage-percent { color: var(--muted); font-size: 10px; text-align: right; margin-top: 5px; }
+    .coverage-grand-total { border-top: 1px solid var(--line); padding-top: 11px; }
+    .coverage-grand-heading { color: var(--navy); font-size: 11px; font-weight: 800; margin-bottom: 9px; }
+    .coverage-grand-metrics { margin-bottom: 10px; }
+    .coverage-loading { color: var(--muted); font-size: 11px; padding: 12px 2px; }
     .summary-table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 300px; }
     th { text-align: left; color: #8791A1; text-transform: uppercase; letter-spacing: .45px; font-size: 9px; padding: 9px 8px; border-bottom: 1px solid var(--line); }
@@ -166,6 +190,8 @@
       .system-status { font-size: 0; padding: 9px; }
       .kpis { grid-template-columns: repeat(2, 1fr); }
       .map-layout, .dual-chart-grid { grid-template-columns: 1fr; }
+      .visit-summary-grid { grid-template-columns: 1fr; }
+      .visit-summary-grid > .summary-panel { height: auto; }
       #map { height: 390px; }
       .detail-content { max-height: none; min-height: 0; }
       .empty-state { min-height: 180px; }
@@ -174,7 +200,6 @@
     @media (max-width: 420px) {
       .kpi-value { font-size: 22px; }
       .map-tools { width: 100%; }
-      .map-tools .filter-field, .map-tools .search-wrap { flex: 1 1 100%; width: 100%; }
     }
   </style>
   <script>
@@ -251,10 +276,10 @@
             <div class="filter-field">
               <select id="mapMonthFilter" data-prefix="Bulan" aria-label="Bulan"><option value="ALL">Bulan : ALL</option></select>
             </div>
-            <div class="filter-field map-dimension-filter"><select id="mapUnitFilter" aria-label="Filter Unit Usaha"><option value="ALL">Unit: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapAcknowledgementFilter" aria-label="Filter Pengakuan"><option value="ALL">Pengakuan: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapCustomerStatusFilter" aria-label="Filter Status Pelanggan"><option value="ALL">Status Pelanggan: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapVisitStatusFilter" aria-label="Filter Status Kunjungan"><option value="ALL">Status Kunjungan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapUnitFilter" data-prefix="Unit" aria-label="Filter Unit Usaha"><option value="ALL">Unit: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapAcknowledgementFilter" data-prefix="Pengakuan" aria-label="Filter Pengakuan"><option value="ALL">Pengakuan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapCustomerStatusFilter" data-prefix="Status Pelanggan" aria-label="Filter Status Pelanggan"><option value="ALL">Status Pelanggan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapVisitStatusFilter" data-prefix="Status Kunjungan" aria-label="Filter Status Kunjungan"><option value="ALL">Status Kunjungan: ALL</option></select></div>
             <div class="filter-field search-wrap">
               <span class="search-icon">⌕</span><input id="searchCustomer" type="search" placeholder="Cari pelanggan (kode / nama)" aria-label="Cari pelanggan">
             </div>
@@ -301,20 +326,32 @@
       </div>
     </section>
 
-    <section class="panel summary-panel" id="visitSummaryPanel">
-      <div class="segment-header">
-        <div class="segment-title-row">
+    <div class="visit-summary-grid">
+      <section class="panel summary-panel coverage-panel" id="visitCoveragePanel">
+        <div class="section-heading">
           <div>
-            <div class="section-title">Total Kunjungan</div>
+            <div class="section-title">Cakupan Kunjungan Customer</div>
+            <div class="summary-coverage-note">Pelanggan yang sudah dikunjungi / total customer master</div>
           </div>
-          <div class="section-note">Ringkasan silang kunjungan</div>
         </div>
-        <div class="segment-controls">
-          <div class="filter-field"><select id="summaryMonthFilter" data-prefix="Bulan" aria-label="Bulan ringkasan"><option value="ALL">Bulan : ALL</option></select></div>
+        <div id="visitCoverageBreakdown" class="coverage-breakdown">
+          <div class="coverage-loading">Menunggu data cakupan...</div>
         </div>
-      </div>
-      <div class="summary-table-wrap" id="visitMatrixSummary"></div>
-    </section>
+      </section>
+
+      <section class="panel summary-panel" id="visitSummaryPanel">
+        <div class="segment-header">
+          <div class="segment-title-row">
+            <div class="section-title">Ringkasan Silang Kunjungan</div>
+            <div class="section-note">Ringkasan silang kunjungan</div>
+          </div>
+          <div class="segment-controls">
+            <div class="filter-field"><select id="summaryMonthFilter" data-prefix="Bulan" aria-label="Bulan ringkasan"><option value="ALL">Bulan</option></select></div>
+          </div>
+        </div>
+        <div class="summary-table-wrap" id="visitMatrixSummary"></div>
+      </section>
+    </div>
 
     <footer class="footer">
       <span id="sourceInfo">Source: —</span>
@@ -600,7 +637,7 @@
       const exists = items.some(function (item) { return item.value === selectedValue; });
       const prefix = select.getAttribute('data-prefix') || '';
       select.innerHTML = items.map(function (item) {
-        const text = prefix ? prefix + ' : ' + item.label : item.label;
+        const text = prefix ? (item.label === 'ALL' ? prefix : prefix + ' : ' + item.label) : item.label;
         return '<option value="' + escapeAttr(item.value) + '">' + escapeHtml(text) + '</option>';
       }).join('');
       select.value = exists ? selectedValue : 'ALL';
@@ -621,8 +658,56 @@
         ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
         : 'Dikunjungi / total customer master';
       document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
+      renderVisitCoverageBreakdown(coverage);
       document.getElementById('kpiGps').textContent = formatNumber(kpi.validGpsVisitCount !== undefined ? kpi.validGpsVisitCount : (kpi.customersWithGps || 0));
       document.getElementById('kpiNoGps').textContent = formatNumber(kpi.invalidGpsVisitCount !== undefined ? kpi.invalidGpsVisitCount : (kpi.customersWithoutGps || 0));
+    }
+
+    function renderVisitCoverageBreakdown(coverage) {
+      const container = document.getElementById('visitCoverageBreakdown');
+      if (!container) return;
+      const units = coverage && coverage.unitBreakdown ? coverage.unitBreakdown : null;
+      if (!units) {
+        container.innerHTML = '<div class="coverage-loading">Data cakupan per unit belum tersedia.</div>';
+        return;
+      }
+      const unitOrder = [
+        { key: 'FSDA', label: 'SDA — Feedmill Sidoarjo' },
+        { key: 'FBLJ', label: 'BLJ — Feedmill Balaraja' }
+      ];
+      let html = '<div class="coverage-unit-grid">';
+      unitOrder.forEach(function (definition) {
+        const unit = units[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
+        const visited = Number(unit.visited || 0);
+        const total = Number(unit.total || 0);
+        const remaining = Math.max(0, total - visited);
+        const percent = Number(unit.coveragePercent || 0);
+        html += '<section class="coverage-unit-card">' +
+          '<div class="coverage-unit-heading">' + definition.label + '</div>' +
+          '<div class="coverage-unit-metrics">' +
+            '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visited) + '</strong></div>' +
+            '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remaining) + '</strong></div>' +
+            '<div class="coverage-unit-total"><span>Total Customer</span><strong>' + formatNumber(total) + '</strong></div>' +
+          '</div>' +
+          '<div class="coverage-track"><div class="coverage-fill" style="width:' + Math.max(0, Math.min(100, percent)) + '%"></div></div>' +
+          '<div class="coverage-percent">' + percent.toFixed(1) + '% cakupan</div>' +
+          '</section>';
+      });
+      const visitedTotal = Number(coverage.visitedCustomers || 0);
+      const masterTotal = Number(coverage.totalCustomers || 0);
+      const remainingTotal = Math.max(0, masterTotal - visitedTotal);
+      const totalPercent = Number(coverage.coveragePercent || 0);
+      html += '</div><div class="coverage-grand-total">' +
+        '<div class="coverage-grand-heading">TOTAL SELURUH UNIT</div>' +
+        '<div class="coverage-grand-metrics">' +
+          '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
+          '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
+          '<div><span>Total Customer</span><strong>' + formatNumber(masterTotal) + '</strong></div>' +
+        '</div>' +
+        '<div class="coverage-track"><div class="coverage-fill" style="width:' + Math.max(0, Math.min(100, totalPercent)) + '%"></div></div>' +
+        '<div class="coverage-percent">' + totalPercent.toFixed(1) + '% cakupan</div>' +
+        '</div>';
+      container.innerHTML = html;
     }
 
     function populateMapDimensionFilters(markers) {
@@ -639,10 +724,13 @@
         const values = unique(markers.map(function (marker) {
           if (key === 'visitStatus') return marker.visitStatus || (marker.isVisitedInFilter === false ? 'Belum dikunjungi' : '');
           return marker[key];
-        })).map(String).sort();
+        })).map(String).filter(function (value) {
+          if (key === 'acknowledgement' && value.trim().toLowerCase() === 'belum dikunjungi') return false;
+          if (key === 'customerStatus' && value.trim().toLowerCase() === 'tidak diketahui') return false;
+          return true;
+        }).sort();
         const items = [{ value: 'ALL', label: 'ALL' }].concat(values.map(function (value) { return { value: value, label: value }; }));
         setSelectOptions(id, items, current);
-        select.options[0].textContent = label + ': ALL';
       });
     }
 
