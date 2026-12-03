@@ -562,7 +562,14 @@
         updateKpis(data);
         renderMap(data.markers || []);
       } catch (error) {
-        if (version === segmentRequestVersion.map) segmentFailed('map', 'mapPanel', error);
+        if (version === segmentRequestVersion.map) {
+          segmentFailed('map', 'mapPanel', error);
+          const coverageContainer = document.getElementById('visitCoverageBreakdown');
+          if (coverageContainer) {
+            const message = error && error.message ? error.message : String(error);
+            coverageContainer.innerHTML = '<div class="coverage-loading">Gagal memuat cakupan: ' + escapeHtml(message) + '</div>';
+          }
+        }
       }
     }
 
