@@ -251,14 +251,14 @@ function getMonthlyVisitTrendSegmentData(filters) {
 }
 
 /** Read only ACKNOWLEDGEMENT_SUMMARY partitions required by this card. */
-function getAcknowledgementSummarySegmentData_(filters) {
+function getAcknowledgementSummarySegmentDataLegacy_(filters) {
   const manifest = requireCacheManifest_();
   const f = normalizeSegmentFilters_({ acknowledgementSummary: filters || {} });
   return getAcknowledgementSummarySegmentData_(manifest, f.acknowledgementSummary);
 }
 
 /** Read only CUSTOMER_STATUS_SUMMARY partitions required by this card. */
-function getStatusSummarySegmentData_(filters) {
+function getStatusSummarySegmentDataLegacy_(filters) {
   const manifest = requireCacheManifest_();
   const f = normalizeSegmentFilters_({ statusSummary: filters || {} });
   return getStatusSummarySegmentData_(manifest, f.statusSummary);
@@ -273,48 +273,58 @@ function getVisitMatrixSummarySegmentData(filters) {
 
 /** Returns the customer names behind one clickable acknowledgement cell in Total Kunjungan. */
 function getVisitSummaryCustomers(filters) {
-  const manifest = requireCacheManifest_();
-  const f = filters || {};
-  const normalizedFilters = {
-    month: cleanText_(f.month) || 'ALL',
-    unit: cleanText_(f.unit) || '',
-    customerStatus: cleanText_(f.customerStatus) || '',
-    acknowledgement: cleanText_(f.acknowledgement) || ''
-  };
-  const monthKeys = selectedMonthKeys_(manifest, normalizedFilters.month);
-
-  // Migrate/build one monthly customer lookup index per request. This keeps the
-  // first popup request bounded and lets the UI show real month-by-month progress.
-  for (let i = 0; i < monthKeys.length; i++) {
-    const monthKey = monthKeys[i];
-    const monthInfo = manifest.monthFiles[monthKey];
-    monthInfo.files = monthInfo.files || {};
-    if (monthInfo.files.summaryCustomers && monthInfo.files.summaryCustomers.fileId) continue;
-
-    const sourceRecords = readSingleMonthCache_(monthInfo);
-    const indexPayload = buildVisitSummaryCustomerIndex_(sourceRecords, monthKey);
-    const indexFile = writeFunctionJson_(
-      getCacheFolder_(),
-      'VISIT_SUMMARY_CUSTOMERS',
-      monthKey,
-      'customers.json',
-      indexPayload,
-      ''
-    );
-    monthInfo.files.summaryCustomers = indexFile;
-    manifest.monthFiles[monthKey] = monthInfo;
-    saveCacheManifest_(getCacheFolder_(), manifest);
-
-    return {
-      ready: false,
-      preparedMonth: monthKey,
-      preparedCount: i + 1,
-      totalMonths: monthKeys.length,
-      remainingMonths: monthKeys.length - i - 1
-    };
+  // This endpoint lazily writes monthly lookup-index pointers into the manifest.
+  // Serialize it with sync/snapshot/geocoder jobs to prevent lost manifest updates.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    throw new Error('Proses cache lain sedang berjalan. Coba buka daftar pelanggan kembali.');
   }
-
-  return getVisitSummaryCustomers_(manifest, normalizedFilters);
+  try {
+    const manifest = requireCacheManifest_();
+    const f = filters || {};
+    const normalizedFilters = {
+      month: cleanText_(f.month) || 'ALL',
+      unit: cleanText_(f.unit) || '',
+      customerStatus: cleanText_(f.customerStatus) || '',
+      acknowledgement: cleanText_(f.acknowledgement) || ''
+    };
+    const monthKeys = selectedMonthKeys_(manifest, normalizedFilters.month);
+  
+    // Migrate/build one monthly customer lookup index per request. This keeps the
+    // first popup request bounded and lets the UI show real month-by-month progress.
+    for (let i = 0; i < monthKeys.length; i++) {
+      const monthKey = monthKeys[i];
+      const monthInfo = manifest.monthFiles[monthKey];
+      monthInfo.files = monthInfo.files || {};
+      if (monthInfo.files.summaryCustomers && monthInfo.files.summaryCustomers.fileId) continue;
+  
+      const sourceRecords = readSingleMonthCache_(monthInfo);
+      const indexPayload = buildVisitSummaryCustomerIndex_(sourceRecords, monthKey);
+      const indexFile = writeFunctionJson_(
+        getCacheFolder_(),
+        'VISIT_SUMMARY_CUSTOMERS',
+        monthKey,
+        'customers.json',
+        indexPayload,
+        ''
+      );
+      monthInfo.files.summaryCustomers = indexFile;
+      manifest.monthFiles[monthKey] = monthInfo;
+      saveCacheManifest_(getCacheFolder_(), manifest);
+  
+      return {
+        ready: false,
+        preparedMonth: monthKey,
+        preparedCount: i + 1,
+        totalMonths: monthKeys.length,
+        remainingMonths: monthKeys.length - i - 1
+      };
+    }
+  
+    return getVisitSummaryCustomers_(manifest, normalizedFilters);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Called only by the Refresh button: sync appended rows, then reload the map, dual trend and combined visit summary. */
