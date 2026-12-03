@@ -172,7 +172,10 @@
       const periodTotalVisits = scopedVisits.length;
       const allTimeVisitedCustomers = new Set(allTimeVisitCounts.keys()).size;
       const allTimeTotalVisits = visits.length;
-      const customersWithGps = markers.filter(function (marker) { return validCoordinate({ lat: marker.lat, lng: marker.lng }); }).length;
+      // GPS KPIs count visit records only. Customer-master coordinates remain
+      // map-position fallbacks and must never inflate visit-GPS quality totals.
+      const validGpsVisits = scopedVisits.filter(function (visit) { return validCoordinate(visit.visitCoordinates); });
+      const invalidGpsVisits = scopedVisits.filter(function (visit) { return !validCoordinate(visit.visitCoordinates); });
       return {
         markers: markers,
         totalCustomers: customers.length,
@@ -184,8 +187,10 @@
           visitedCustomers: periodVisitedCustomers,
           totalVisits: periodTotalVisits
         },
-        customersWithGps: customersWithGps,
-        customersWithoutGps: customers.length - customersWithGps,
+        customersWithGps: validGpsVisits.length,
+        customersWithoutGps: invalidGpsVisits.length,
+        validGpsVisitCount: validGpsVisits.length,
+        invalidGpsVisitCount: invalidGpsVisits.length,
         coverage: {
           totalCustomers: customers.length,
           visitedCustomers: allTimeVisitedCustomers,
@@ -293,6 +298,51 @@
     });
   }
 
+  function getInvalidGpsVisitCustomers(filters) {
+    return defer(function () {
+      const f = normalizeFilters(filters);
+      const scoped = visits.filter(function (visit) {
+        return f.month === 'ALL' || String(visit.visitDate || '').slice(0, 7) === f.month;
+      });
+      const grouped = new Map();
+      let totalInvalidGpsVisits = 0;
+      scoped.forEach(function (visit) {
+        if (validCoordinate(visit.visitCoordinates)) return;
+        totalInvalidGpsVisits++;
+        const key = customerKey(visit.customerCode, visit.unit);
+        let item = grouped.get(key);
+        if (!item) {
+          item = {
+            customerCode: visit.customerCode || '',
+            customerName: visit.customerName || '(Nama tidak tersedia)',
+            customerLookupKey: visit.customerCode || '',
+            unit: visit.unit || '',
+            invalidVisitCount: 0,
+            visitCount: 0,
+            latestInvalidVisitDate: '',
+            latestVisitDate: ''
+          };
+          grouped.set(key, item);
+        }
+        item.invalidVisitCount++;
+        item.visitCount++;
+        if (!item.latestInvalidVisitDate || String(visit.visitDate || '') > item.latestInvalidVisitDate) {
+          item.latestInvalidVisitDate = String(visit.visitDate || '');
+          item.latestVisitDate = item.latestInvalidVisitDate;
+        }
+      });
+      const customersWithInvalidGps = Array.from(grouped.values()).sort(function (a, b) {
+        return b.invalidVisitCount - a.invalidVisitCount ||
+          String(a.customerName).localeCompare(String(b.customerName), 'id', { sensitivity: 'base' });
+      });
+      return {
+        totalInvalidGpsVisits: totalInvalidGpsVisits,
+        uniqueCustomers: customersWithInvalidGps.length,
+        customers: customersWithInvalidGps
+      };
+    });
+  }
+
   function getCustomerProfileByMarker(customerCode, unit) {
     return defer(function () {
       const code = String(customerCode || '');
@@ -368,6 +418,7 @@
     getMonthlyVisitTrendSegmentData: getMonthlyVisitTrendSegmentData,
     getVisitMatrixSummarySegmentData: getVisitMatrixSummarySegmentData,
     getVisitSummaryCustomers: getVisitSummaryCustomers,
+    getInvalidGpsVisitCustomers: getInvalidGpsVisitCustomers,
     getCustomerProfileByMarker: getCustomerProfileByMarker,
     refreshDashboardData: refreshDashboardData,
     getDiagnostics: function () {
