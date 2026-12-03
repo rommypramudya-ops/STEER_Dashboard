@@ -310,6 +310,7 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <script src="./mock-data.js"></script>
 
   
 <script>
@@ -319,53 +320,101 @@
  * Replace this adapter with the Supabase API layer in the next migration phase.
  */
 (function () {
-  const sampleCustomer = {
-    customerCode: 'DEMO-001',
-    customerName: 'Demo Customer Jakarta',
-    unit: 'FBLJ',
-    customerStatus: 'Active',
-    acknowledgement: 'Mengakui',
-    address: 'Jl. Demo Customer No. 1',
-    district: 'Kebayoran Baru',
-    city: 'Jakarta Selatan',
-    province: 'DKI Jakarta',
-    postalCode: '12190',
-    masterCoordinates: { lat: -6.2435, lng: 106.7996 }
+  const dataset = window.STEER_MOCK_DATA;
+  const sampleCustomer = dataset.customers[0];
+  const markers = dataset.markers;
+
+  function chain(method) {
+    const api = {
+      withSuccessHandler(fn) { api.success = fn; return api; },
+      withFailureHandler(fn) { api.failure = fn; return api; }
+    };
+    setTimeout(function () {
+      try {
+        const result = method();
+        if (api.success) api.success(result);
+      } catch (err) {
+        if (api.failure) api.failure(err);
+      }
+    }, 40);
+    return api;
+  }
+
+  function bootstrap() {
+    return {
+      meta: {
+        spreadsheetName: 'Standalone Demo Dataset',
+        sheetName: '1,000 customers / 500 visits',
+        headerRow: 1,
+        cachedMonthlyFiles: 3,
+        lastSyncedAt: new Date().toISOString(),
+        sync: null
+      },
+      options: dataset.options,
+      filters: {
+        map: { month: 'ALL', colorBy: 'acknowledgement' },
+        chart: { month: 'ALL', unit: 'ALL' },
+        visitSummary: { month: 'ALL' }
+      }
+    };
+  }
+
+  function mapData() { return dataset.mapSummary; }
+
+  function profile(code) {
+    const customer = dataset.customers.find(c => c.customerCode === code) || dataset.customers[0];
+    const history = dataset.visits.filter(v => v.customerCode === customer.customerCode)
+      .sort((a,b) => b.visitDate.localeCompare(a.visitDate));
+    return {
+      customer: Object.assign({}, customer, {
+        locationSource: history.length ? 'Visit GPS' : 'Customer Master'
+      }),
+      history: history,
+      totalVisits: history.length,
+      unvisited: history.length === 0,
+      profileSource: history.length ? 'Visit History' : 'Customer Master'
+    };
+  }
+
+  function trend() { return dataset.trend; }
+  function summary() { return dataset.summary; }
+
+  function summaryCustomers() {
+    return {
+      customers: dataset.customers.map(c => ({
+        customerCode: c.customerCode,
+        customerName: c.customerName,
+        customerLookupKey: c.customerCode,
+        visitCount: c.visitCount,
+        latestVisitDate: c.latestVisitDate
+      })),
+      totalVisits: dataset.visits.length,
+      uniqueCustomers: dataset.customers.length
+    };
+  }
+
+  window.google = {
+    script: {
+      run: {
+        withSuccessHandler: function () { return this; },
+        withFailureHandler: function () { return this; },
+        getDashboardBootstrap: function () { return chain(bootstrap); },
+        getMapSegmentData: function () { return chain(mapData); },
+        getMonthlyVisitTrendSegmentData: function () { return chain(trend); },
+        getVisitMatrixSummarySegmentData: function () { return chain(summary); },
+        getVisitSummaryCustomers: function () { return chain(summaryCustomers); },
+        getCustomerProfileByMarker: function (code) { return chain(function () { return profile(code); }); },
+        refreshDashboardData: function () { return chain(bootstrap); }
+      }
+    }
   };
 
-  const markers = [
-    {
-      customerCode: sampleCustomer.customerCode,
-      customerName: sampleCustomer.customerName,
-      unit: sampleCustomer.unit,
-      lat: -6.2435,
-      lng: 106.7996,
-      acknowledgement: 'Mengakui',
-      customerStatus: 'Active',
-      visitStatus: 'Dikunjungi',
-      visitCount: 2,
-      latestVisitDate: '2026-12-01',
-      coordinateSource: 'Customer Master Geocoding',
-      isVisitedInFilter: true,
-      customerLookupKey: sampleCustomer.customerCode
-    },
-    {
-      customerCode: 'DEMO-002',
-      customerName: 'Demo Customer Belum Dikunjungi',
-      unit: 'FSDA',
-      lat: -6.1754,
-      lng: 106.8272,
-      acknowledgement: 'Belum dikunjungi',
-      customerStatus: 'Tidak diketahui',
-      visitStatus: 'Belum dikunjungi',
-      visitCount: 0,
-      latestVisitDate: '',
-      coordinateSource: 'Customer Master Geocoding',
-      isVisitedInFilter: false,
-      customerLookupKey: 'DEMO-002'
-    }
-  ];
-
+  window.STEER_STANDALONE = {
+    mode: 'mock',
+    customerCount: dataset.customers.length,
+    visitCount: dataset.visits.length,
+    message: 'Standalone mode: 1,000 fictional customers and 500 fictional visits.'
+  };
   function chain(method) {
     const api = {
       withSuccessHandler(fn) { api.success = fn; return api; },
