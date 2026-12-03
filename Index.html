@@ -2253,10 +2253,10 @@
 
 
 
-    /* Coverage units: show unit cards side-by-side instead of a vertical list. */
+    /* Coverage units: keep unit cards in a vertical stack for a balanced layout. */
     .coverage-unit-list {
       display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      grid-template-columns: minmax(0, 1fr) !important;
       align-items: stretch;
       gap: 8px !important;
     }
@@ -2763,8 +2763,8 @@
         BREEDING: 'Breeding'
       };
       const unitShort = {
-        FSDA: 'FSDA', 'Feedmill Sidoarjo': 'SDA',
-        FBLJ: 'FBLJ', 'Feedmill Balaraja': 'BLJ',
+        FSDA: 'FSDA', 'Feedmill Sidoarjo': 'FSDA',
+        FBLJ: 'FBLJ', 'Feedmill Balaraja': 'FBLJ',
         COFA: 'COFA', BREEDING: 'BREEDING'
       };
       const unitAccessibleLabels = {
