@@ -533,12 +533,12 @@
       .map-panel, .detail-panel, .chart-panel, .summary-panel { padding: 13px; }
     }
     @media (max-width: 420px) {
-      .kpi { grid-template-columns: 1fr; grid-template-rows: auto auto auto; row-gap: 3px; }
+      .kpi { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; row-gap: 3px; }
       .kpi::after { grid-column: 1; grid-row: 1; width: 30px; height: 30px; margin-bottom: 6px; justify-self: start; font-size: 17px; }
       .kpi-label, .kpi-value, .kpi-note { grid-column: 1; }
       .kpi-label { grid-row: 2; }
       .kpi-value { grid-row: 3; }
-      .kpi-note { display: none; }
+      .kpi-note { grid-row: 4; display: block; }
     }
     @media (prefers-reduced-motion: reduce) {
       .kpi, .kpi::before, .kpi::after, .refresh-btn, select, input { transition: none !important; }
