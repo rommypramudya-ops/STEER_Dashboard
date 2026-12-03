@@ -242,7 +242,12 @@ if (backend && html) {
       !html.includes("normalizeFilterValue(value) !== 'tidak diketahui'") ||
       !html.includes("{ value: 'Sudah dikunjungi', label: 'Sudah Dikunjungi' }") ||
       !html.includes("{ value: 'Belum dikunjungi', label: 'Belum' }") ||
-      !html.includes("(m.isVisitedInFilter ? 'Sudah dikunjungi' : 'Belum dikunjungi')")) {
+      !html.includes("(m.isVisitedInFilter ? 'Sudah dikunjungi' : 'Belum dikunjungi')") ||
+      !html.includes("SDA — Feedmill Sidoarjo") ||
+      !html.includes("BLJ — Feedmill Balaraja") ||
+      !html.includes("Belum dikunjungi") ||
+      html.includes("select.options[0].textContent = label + ': ALL'") ||
+      html.includes("visitSelect.options[0].textContent = 'Status Kunjungan: ALL'")) {
     fail('Customer coverage cards and map filter contract', 'Coverage must be independent of the monthly filter, and map filters must exclude invalid options and use the two visit states.');
   } else {
     pass('Independent customer coverage card and simplified map filter contract');
