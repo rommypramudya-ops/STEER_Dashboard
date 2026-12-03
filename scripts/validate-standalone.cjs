@@ -116,6 +116,19 @@ async function main() {
   assert.ok(unvisitedProfile.customer.masterCoordinates);
   assert.ok(unvisitedProfile.customer.masterAddress);
 
+  const noGpsWindow = { setTimeout: setTimeout };
+  const noGpsContext = vm.createContext({ window: noGpsWindow, console: console, Map: Map, Set: Set, Date: Date, Promise: Promise, Number: Number, String: String, Array: Array, Object: Object, Math: Math });
+  vm.runInContext(mockSource, noGpsContext, { filename: 'mock-data-no-gps.js' });
+  const noGpsCustomer = noGpsWindow.STEER_MOCK_DATA.customers.find(c => c.visitCount === 0);
+  noGpsCustomer.masterCoordinates = null;
+  vm.runInContext(apiSource, noGpsContext, { filename: 'steer-api-no-gps.js' });
+  const noGpsMap = await noGpsWindow.STEER_API.getMapSegmentData({ month: 'ALL' });
+  const noGpsMarker = noGpsMap.markers.find(m => m.customerCode === noGpsCustomer.customerCode);
+  assert.equal(noGpsMarker.lat, null);
+  assert.equal(noGpsMarker.lng, null);
+  assert.equal(noGpsMap.customersWithoutGps, 1);
+  assert.equal(noGpsMap.totalCustomers, 1000, 'customers without GPS must remain in customer coverage');
+
   const duplicateWindow = { setTimeout: setTimeout };
   const duplicateContext = vm.createContext({ window: duplicateWindow, console: console, Map: Map, Set: Set, Date: Date, Promise: Promise, Number: Number, String: String, Array: Array, Object: Object, Math: Math });
   vm.runInContext(mockSource, duplicateContext, { filename: 'mock-data-duplicate.js' });
@@ -151,6 +164,7 @@ async function main() {
   console.log('PASS KPI, monthly map coverage, status/acknowledgement charts, summary matrix and drill-down filters');
   console.log('PASS visited and unvisited customer profiles');
   console.log('PASS customer identity isolated by customer code + unit');
+  console.log('PASS customers without GPS remain in coverage but are omitted from the map');
   console.log('PASS no Google Apps Script frontend dependency and valid inline JavaScript');
 }
 
