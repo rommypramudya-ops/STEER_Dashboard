@@ -1,9 +1,9 @@
 {
-  "name": "steer-dashboard",
-  "version": "1.0.0",
+  "name": "steer-customer-visit-dashboard",
+  "version": "2.0.0",
   "private": true,
-  "description": "Customer Visit Dashboard - Google Apps Script",
+  "description": "Standalone STEER Customer Visit Dashboard",
   "scripts": {
-    "validate": "node scripts/validate-project.js"
+    "validate": "node --check mock-data.js && node --check steer-api.js && node scripts/validate-standalone.cjs"
   }
 }
