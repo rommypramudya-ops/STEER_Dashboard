@@ -2727,11 +2727,18 @@
         FBLJ: 'FBLJ', 'Feedmill Balaraja': 'BLJ',
         COFA: 'COFA', BREEDING: 'BREEDING'
       };
+      const unitAccessibleLabels = {
+        FSDA: 'SDA — Feedmill Sidoarjo',
+        'Feedmill Sidoarjo': 'SDA — Feedmill Sidoarjo',
+        FBLJ: 'BLJ — Feedmill Balaraja',
+        'Feedmill Balaraja': 'BLJ — Feedmill Balaraja'
+      };
       const unitOrder = Object.keys(units).sort().map(function (key, index) {
         return {
           key: key,
           short: unitShort[key] || key,
           label: unitLabels[key] || key,
+          accessibleLabel: unitAccessibleLabels[key] || (unitShort[key] || key) + ' — ' + (unitLabels[key] || key),
           tone: index % 2 === 0 ? 'blue' : 'green'
         };
       });
@@ -2745,7 +2752,7 @@
         const total = Number(unit.total || 0);
         const remaining = Math.max(0, total - visited);
         const percent = Math.max(0, Math.min(100, Number(unit.coveragePercent || 0)));
-        html += '<div class="coverage-unit-row ' + definition.tone + '">' +
+        html += '<div class="coverage-unit-row ' + definition.tone + '" aria-label="' + escapeAttr(definition.accessibleLabel) + '">' +
           '<div class="coverage-unit-card-head"><div class="coverage-unit-ident"><strong>' + escapeHtml(definition.short) + '</strong><span>' + escapeHtml(definition.label) + '</span></div><strong class="coverage-unit-percent">' + percent.toFixed(1) + '%</strong></div>' +
           '<div class="coverage-unit-progress-meta"><span><b>' + formatNumber(visited) + '</b> / ' + formatNumber(total) + ' dikunjungi</span><span>' + formatNumber(remaining) + ' belum</span></div>' +
           '<div class="coverage-track"><div class="coverage-fill" style="width:' + percent + '%"></div></div>' +
