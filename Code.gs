@@ -707,7 +707,7 @@ function getCustomerCoverageSummary_(manifest) {
     const value = b < 0 ? b + 256 : b;
     return ('0' + value.toString(16)).slice(-2);
   }).join('');
-  const cacheKey = 'cv_coverage_v2_' + digest.substring(0, 40);
+  const cacheKey = 'cv_coverage_v3_' + digest.substring(0, 40);
   const cached = cache.get(cacheKey);
   if (cached) {
     try { return JSON.parse(cached); } catch (ignore) {}
