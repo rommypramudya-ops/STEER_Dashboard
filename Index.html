@@ -699,7 +699,7 @@
       container.innerHTML = html;
     }
 
-    function normalizeFilterValue(value) { return String(value || '').trim().toLowerCase().replace(/\\s+/g, ' '); }
+    function normalizeFilterValue(value) { return String(value || '').trim().toLowerCase().replace(/\s+/g, ' '); }
 
     function populateMapDimensionFilters(markers) {
       const definitions = [
