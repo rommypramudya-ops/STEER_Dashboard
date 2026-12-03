@@ -1231,8 +1231,9 @@
       text-decoration: none;
       font-weight: 850;
     }
-    #visitSummaryPanel .visit-result-matrix .category-value-1 .summary-count-btn { color: #A56B0C; background: #FFF4DF; }
-    #visitSummaryPanel .visit-result-matrix .category-value-2 .summary-count-btn { color: #A33D3D; background: #FCEEEE; }
+    #visitSummaryPanel .visit-result-matrix .summary-count-btn { color: var(--category-tone,#137CA6); background: color-mix(in srgb,var(--category-tone,#29ABE0) 11%,white); }
+    #visitSummaryPanel .visit-result-matrix .category-value-1 .summary-count-btn { color: var(--category-tone,#A56B0C); background: color-mix(in srgb,var(--category-tone,#FBAA1B) 13%,white); }
+    #visitSummaryPanel .visit-result-matrix .category-value-2 .summary-count-btn { color: var(--category-tone,#A33D3D); background: color-mix(in srgb,var(--category-tone,#058743) 11%,white); }
     #visitSummaryPanel .visit-result-matrix .summary-count-btn:hover { filter: saturate(1.2); transform: translateY(-1px); box-shadow: 0 3px 8px rgba(20,55,85,.1); }
     #visitSummaryPanel .visit-result-matrix td.row-total-value { color: #102D49; font-weight: 900; text-align: right; background: #F0F6FA; }
     #visitSummaryPanel .visit-result-matrix tr.table-total td {
@@ -1755,6 +1756,7 @@
       let html = '<div class="coverage-overview">' +
         '<div class="coverage-donut" role="img" aria-label="Cakupan seluruh unit ' + totalPercent.toFixed(1) + ' persen">' +
           '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+            '<defs><linearGradient id="coverageDonutGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#29ABE0"></stop><stop offset="100%" stop-color="#058743"></stop></linearGradient></defs>' +
             '<circle class="coverage-donut-track" cx="50" cy="50" r="43"></circle>' +
             '<circle class="coverage-donut-value" cx="50" cy="50" r="43" stroke-dasharray="' + dash.toFixed(2) + ' ' + circumference.toFixed(2) + '"></circle>' +
           '</svg>' +
@@ -2080,12 +2082,14 @@
           const statusKey = String(status.status).toLowerCase().replace(/[\s_-]+/g, '');
           const statusColor = customerStatusColor(statusKey, 0);
           html += '<td class="status-name-cell"><span class="status-name-text" style="--status-tone:' + statusColor + '">' + escapeHtml(status.status) + '</span></td>';
-          categories.forEach(function (category) {
+          categories.forEach(function (category, categoryIndex) {
             const count = Number((status.categories || {})[category] || 0);
             grand[category] += count;
             const isClickable = count > 0;
-            const button = '<button type="button" class="summary-count-btn" data-summary-cell="1" data-unit="' + escapeAttr(unit.unit) + '" data-status="' + escapeAttr(status.status) + '" data-acknowledgement="' + escapeAttr(category) + '"' + (isClickable ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
-            html += '<td class="num category-value category-value-' + index + '">' + button + '</td>';
+            const categoryKey = String(category).toLowerCase().replace(/[\\s_-]+/g, '');
+            const categoryTone = acknowledgementCategoryColor(categoryKey, categoryIndex);
+            const button = '<button type="button" class="summary-count-btn" style="--category-tone:' + categoryTone + '" data-summary-cell="1" data-unit="' + escapeAttr(unit.unit) + '" data-status="' + escapeAttr(status.status) + '" data-acknowledgement="' + escapeAttr(category) + '"' + (isClickable ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
+            html += '<td class="num category-value category-value-' + categoryIndex + '">' + button + '</td>';
           });
           html += '<td class="num row-total-value">' + formatNumber(status.total || 0) + '</td></tr>';
         });
