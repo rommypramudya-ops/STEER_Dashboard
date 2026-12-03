@@ -183,6 +183,9 @@
     @media (max-width: 1050px) {
       .map-layout { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); }
     }
+    @media (max-width: 1050px) {
+      .visit-summary-grid { grid-template-columns: minmax(280px, .9fr) minmax(0, 1.35fr); }
+    }
     @media (max-width: 760px) {
       .app { padding: 12px; }
       .topbar { align-items: flex-start; }
@@ -274,12 +277,12 @@
           </div>
           <div class="map-tools">
             <div class="filter-field">
-              <select id="mapMonthFilter" data-prefix="Bulan" aria-label="Bulan"><option value="ALL">Bulan : ALL</option></select>
+              <select id="mapMonthFilter" data-prefix="Bulan" aria-label="Bulan"><option value="ALL">Bulan</option></select>
             </div>
-            <div class="filter-field map-dimension-filter"><select id="mapUnitFilter" data-prefix="Unit" aria-label="Filter Unit Usaha"><option value="ALL">Unit: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapAcknowledgementFilter" data-prefix="Pengakuan" aria-label="Filter Pengakuan"><option value="ALL">Pengakuan: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapCustomerStatusFilter" data-prefix="Status Pelanggan" aria-label="Filter Status Pelanggan"><option value="ALL">Status Pelanggan: ALL</option></select></div>
-            <div class="filter-field map-dimension-filter"><select id="mapVisitStatusFilter" data-prefix="Status Kunjungan" aria-label="Filter Status Kunjungan"><option value="ALL">Status Kunjungan: ALL</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapUnitFilter" data-prefix="Unit" aria-label="Filter Unit Usaha"><option value="ALL">Unit</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapAcknowledgementFilter" data-prefix="Pengakuan" aria-label="Filter Pengakuan"><option value="ALL">Pengakuan</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapCustomerStatusFilter" data-prefix="Status Pelanggan" aria-label="Filter Status Pelanggan"><option value="ALL">Status Pelanggan</option></select></div>
+            <div class="filter-field map-dimension-filter"><select id="mapVisitStatusFilter" data-prefix="Status Kunjungan" aria-label="Filter Status Kunjungan"><option value="ALL">Status Kunjungan</option></select></div>
             <div class="filter-field search-wrap">
               <span class="search-icon">⌕</span><input id="searchCustomer" type="search" placeholder="Cari pelanggan (kode / nama)" aria-label="Cari pelanggan">
             </div>
@@ -310,7 +313,7 @@
           <div class="section-note" id="chartFilterNote">Dua perspektif: Status Pelanggan dan Pengakuan</div>
         </div>
         <div class="segment-controls">
-          <div class="filter-field"><select id="chartMonthFilter" data-prefix="Bulan" aria-label="Bulan grafik"><option value="ALL">Bulan : ALL</option></select></div>
+          <div class="filter-field"><select id="chartMonthFilter" data-prefix="Bulan" aria-label="Bulan grafik"><option value="ALL">Bulan</option></select></div>
           <div class="filter-field"><select id="chartUnitFilter" data-prefix="Unit Usaha" aria-label="Unit Usaha grafik"><option value="ALL">Unit Usaha : ALL</option></select></div>
         </div>
       </div>
