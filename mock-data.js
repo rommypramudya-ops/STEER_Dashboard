@@ -14,6 +14,12 @@
   ];
   const units = ['FBLJ', 'FSDA', 'COFA', 'BREEDING'];
   const monthLabels = Array.from({ length: 12 }, function (_, index) { return '2026-' + String(index + 1).padStart(2, '0'); });
+  // Uneven monthly volume to resemble a more natural operational visit pattern.
+  const monthlyVisitCounts = [18, 22, 28, 31, 35, 38, 42, 46, 51, 58, 64, 67];
+  const monthByVisitIndex = [];
+  monthlyVisitCounts.forEach(function (count, monthIndex) {
+    for (let n = 0; n < count; n++) monthByVisitIndex.push(monthIndex + 1);
+  });
   const customers = [];
   const visits = [];
   const latestByCustomer = new Map();
@@ -49,8 +55,9 @@
 
   for (let i = 1; i <= 500; i++) {
     const customer = customers[((i * 37) - 1) % 350];
-    const month = 1 + ((i - 1) % 12);
-    const day = 1 + ((i * 7) % 27);
+    const month = monthByVisitIndex[i - 1];
+    // Spread visits across the calendar days without concentrating on month-end.
+    const day = 1 + ((i * 11 + month * 7) % 27);
     const date = new Date(Date.UTC(2026, month - 1, day));
     const visitDate = date.toISOString().slice(0, 10);
     const regionName = [customer.district, customer.city, customer.province].filter(Boolean).join(', ');
