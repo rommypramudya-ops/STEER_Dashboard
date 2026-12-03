@@ -9,22 +9,45 @@
 
   const customers = data.customers;
   const visits = data.visits;
-  const customerByCode = new Map(customers.map(function (customer) { return [customer.customerCode, customer]; }));
+  function customerKey(code, unit) {
+    return String(unit || '') + '::' + String(code || '');
+  }
+
+  const customerByUnitCode = new Map();
+  const customersByCode = new Map();
   const visitsByCustomer = new Map();
   const latestByCustomer = new Map();
+  const latestValidGpsByCustomer = new Map();
   const months = Array.from(new Set(visits.map(function (visit) { return String(visit.visitDate || '').slice(0, 7); }))).filter(Boolean).sort();
   const units = Array.from(new Set(customers.map(function (customer) { return customer.unit; }))).filter(Boolean).sort();
   const STATUS = ['Active', 'Bad Debt'];
   const ACKNOWLEDGEMENT = ['Mengakui', 'Tidak Bertemu', 'Tidak Mengakui'];
 
+  customers.forEach(function (customer) {
+    customerByUnitCode.set(customerKey(customer.customerCode, customer.unit), customer);
+    if (!customersByCode.has(customer.customerCode)) customersByCode.set(customer.customerCode, []);
+    customersByCode.get(customer.customerCode).push(customer);
+  });
+
+  function isLaterVisit(candidate, current) {
+    if (!current) return true;
+    const dateCompare = String(candidate.visitDate || '').localeCompare(String(current.visitDate || ''));
+    return dateCompare > 0 || (dateCompare === 0 && String(candidate.visitId || '').localeCompare(String(current.visitId || '')) > 0);
+  }
+
   visits.forEach(function (visit) {
-    if (!visitsByCustomer.has(visit.customerCode)) visitsByCustomer.set(visit.customerCode, []);
-    visitsByCustomer.get(visit.customerCode).push(visit);
-    const old = latestByCustomer.get(visit.customerCode);
-    if (!old || String(visit.visitDate) >= String(old.visitDate)) latestByCustomer.set(visit.customerCode, visit);
+    const key = customerKey(visit.customerCode, visit.unit);
+    if (!visitsByCustomer.has(key)) visitsByCustomer.set(key, []);
+    visitsByCustomer.get(key).push(visit);
+    if (isLaterVisit(visit, latestByCustomer.get(key))) latestByCustomer.set(key, visit);
+    if (validCoordinate(visit.visitCoordinates) && isLaterVisit(visit, latestValidGpsByCustomer.get(key))) {
+      latestValidGpsByCustomer.set(key, visit);
+    }
   });
   visitsByCustomer.forEach(function (rows) {
-    rows.sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId)); });
+    rows.sort(function (a, b) {
+      return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId));
+    });
   });
 
   function normalizeFilters(filters) {
@@ -108,16 +131,19 @@
       const scopedCounts = new Map();
       const scopedLatest = new Map();
       scopedVisits.forEach(function (visit) {
-        scopedCounts.set(visit.customerCode, (scopedCounts.get(visit.customerCode) || 0) + 1);
-        const old = scopedLatest.get(visit.customerCode);
-        if (!old || String(visit.visitDate) >= String(old.visitDate)) scopedLatest.set(visit.customerCode, visit);
+        const key = customerKey(visit.customerCode, visit.unit);
+        scopedCounts.set(key, (scopedCounts.get(key) || 0) + 1);
+        const old = scopedLatest.get(key);
+        if (isLaterVisit(visit, old)) scopedLatest.set(key, visit);
       });
 
       const markers = customers.map(function (customer) {
-        const allTimeLatest = latestByCustomer.get(customer.customerCode) || null;
-        const latestInScope = f.month === 'ALL' ? allTimeLatest : (scopedLatest.get(customer.customerCode) || null);
-        const position = allTimeLatest && validCoordinate(allTimeLatest.visitCoordinates)
-          ? allTimeLatest.visitCoordinates
+        const key = customerKey(customer.customerCode, customer.unit);
+        const allTimeLatest = latestByCustomer.get(key) || null;
+        const latestValidGps = latestValidGpsByCustomer.get(key) || null;
+        const latestInScope = f.month === 'ALL' ? allTimeLatest : (scopedLatest.get(key) || null);
+        const position = latestValidGps && validCoordinate(latestValidGps.visitCoordinates)
+          ? latestValidGps.visitCoordinates
           : customer.masterCoordinates;
         const visitedInScope = f.month === 'ALL' ? !!allTimeLatest : !!latestInScope;
         return {
@@ -128,12 +154,12 @@
           lat: Number(position.lat),
           lng: Number(position.lng),
           masterCoordinates: customer.masterCoordinates,
-          visitCoordinates: allTimeLatest && allTimeLatest.visitCoordinates ? allTimeLatest.visitCoordinates : null,
-          coordinateSource: allTimeLatest && validCoordinate(allTimeLatest.visitCoordinates) ? 'Visit GPS' : 'Customer Master Geocoding',
+          visitCoordinates: latestValidGps ? latestValidGps.visitCoordinates : null,
+          coordinateSource: latestValidGps ? 'Visit GPS' : 'Customer Master Geocoding',
           acknowledgement: latestInScope ? latestInScope.acknowledgement : (visitedInScope ? customer.acknowledgement : 'Belum dikunjungi'),
           customerStatus: latestInScope ? latestInScope.customerStatus : customer.customerStatus,
           visitStatus: latestInScope ? latestInScope.visitStatus : 'Belum dikunjungi',
-          visitCount: f.month === 'ALL' ? customer.visitCount : (scopedCounts.get(customer.customerCode) || 0),
+          visitCount: f.month === 'ALL' ? customer.visitCount : (scopedCounts.get(key) || 0),
           latestVisitDate: latestInScope ? latestInScope.visitDate : '',
           isVisitedInFilter: visitedInScope
         };
@@ -227,9 +253,10 @@
       const scoped = filterVisits(filters);
       const byCustomer = new Map();
       scoped.forEach(function (visit) {
-        const customer = customerByCode.get(visit.customerCode);
+        const customer = customerByUnitCode.get(customerKey(visit.customerCode, visit.unit));
         if (!customer) return;
-        let item = byCustomer.get(customer.customerCode);
+        const key = customerKey(customer.customerCode, customer.unit);
+        let item = byCustomer.get(key);
         if (!item) {
           item = {
             customerCode: customer.customerCode,
@@ -239,7 +266,7 @@
             visitCount: 0,
             latestVisitDate: ''
           };
-          byCustomer.set(customer.customerCode, item);
+          byCustomer.set(key, item);
         }
         item.visitCount++;
         if (!item.latestVisitDate || visit.visitDate > item.latestVisitDate) item.latestVisitDate = visit.visitDate;
@@ -258,11 +285,20 @@
 
   function getCustomerProfileByMarker(customerCode, unit) {
     return defer(function () {
-      const customer = customerByCode.get(String(customerCode || ''));
-      if (!customer || (unit && customer.unit !== unit)) throw new Error('Pelanggan tidak ditemukan pada demo dataset.');
-      const history = (visitsByCustomer.get(customer.customerCode) || []).slice();
+      const code = String(customerCode || '');
+      let customer = null;
+      if (unit) {
+        customer = customerByUnitCode.get(customerKey(code, unit)) || null;
+      } else {
+        const matches = customersByCode.get(code) || [];
+        if (matches.length > 1) throw new Error('Kode customer ditemukan pada beberapa unit. Unit harus ditentukan untuk membuka profil.');
+        customer = matches[0] || null;
+      }
+      if (!customer) throw new Error('Pelanggan tidak ditemukan pada demo dataset.');
+      const key = customerKey(customer.customerCode, customer.unit);
+      const history = (visitsByCustomer.get(key) || []).slice();
       const latest = history[0] || null;
-      const locationDifferences = [];
+      const latestGpsVisit = latestValidGpsByCustomer.get(key) || null;
       let discrepancyVisitCount = 0;
 
       const shapedHistory = history.map(function (visit) {
@@ -283,7 +319,7 @@
         });
       });
 
-      const latestGps = latest && validCoordinate(latest.visitCoordinates) ? latest.visitCoordinates : null;
+      const latestGps = latestGpsVisit && validCoordinate(latestGpsVisit.visitCoordinates) ? latestGpsVisit.visitCoordinates : null;
       const profileCustomer = Object.assign({}, customer, {
         acknowledgement: latest ? latest.acknowledgement : 'Belum dikunjungi',
         customerStatus: latest ? latest.customerStatus : customer.customerStatus,
@@ -294,7 +330,7 @@
         latestVisitDate: latest ? latest.visitDate : '',
         latestGps: latestGps,
         latestGpsSource: latestGps ? 'Tag GPS' : '',
-        latestGpsDate: latestGps ? latest.visitDate : '',
+        latestGpsDate: latestGps ? latestGpsVisit.visitDate : '',
         discrepancyVisitCount: discrepancyVisitCount
       });
 
@@ -328,7 +364,7 @@
       return {
         customers: customers.length,
         visits: visits.length,
-        visitedCustomers: visitsByCustomer.size,
+        visitedCustomers: new Set(Array.from(visitsByCustomer.keys())).size,
         unvisitedCustomers: customers.length - visitsByCustomer.size,
         months: months.slice(),
         units: units.slice()
