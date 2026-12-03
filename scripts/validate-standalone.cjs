@@ -37,10 +37,16 @@ async function main() {
   assert.equal(diagnostics.visitedCustomers, 350, '350 customers should have visits');
   assert.equal(diagnostics.unvisitedCustomers, 650, '650 customers should remain unvisited');
   assert.equal(diagnostics.months.length, 12, 'visits should be spread across all twelve months');
-  diagnostics.months.forEach(function (month) {
-    const count = window.STEER_MOCK_DATA.visits.filter(v => v.visitDate.slice(0, 7) === month).length;
-    assert.ok(count >= 41 && count <= 42, 'each month should have a balanced 41–42 visits');
+  const expectedMonthlyVisitCounts = [18, 22, 28, 31, 35, 38, 42, 46, 51, 58, 64, 67];
+  const actualMonthlyVisitCounts = diagnostics.months.map(function (month) {
+    return window.STEER_MOCK_DATA.visits.filter(v => v.visitDate.slice(0, 7) === month).length;
   });
+  assert.deepEqual(actualMonthlyVisitCounts, expectedMonthlyVisitCounts,
+    'monthly visits should follow the intentionally uneven January–December distribution');
+  assert.equal(actualMonthlyVisitCounts.reduce((sum, count) => sum + count, 0), 500,
+    'monthly distribution must still total 500 visits');
+  assert.ok(Math.max.apply(null, actualMonthlyVisitCounts) - Math.min.apply(null, actualMonthlyVisitCounts) >= 40,
+    'monthly visit distribution should be visibly spread rather than nearly even');
 
   const bootstrap = await api.getDashboardBootstrap();
   assert.equal(bootstrap.meta.mode, 'standalone-demo');
