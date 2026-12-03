@@ -207,7 +207,7 @@ function doGet() {
  * Read-only dashboard endpoint. Each dashboard segment owns an independent filter set.
  * All content is assembled from monthly JSON cache partitions, never from the source table.
  */
-function getDashboardData(filters) {
+function getDashboardData_(filters) {
   const manifest = requireCacheManifest_();
   const f = normalizeSegmentFilters_(filters || {});
   const map = getMapSegmentData_(manifest, f.map);
@@ -251,14 +251,14 @@ function getMonthlyVisitTrendSegmentData(filters) {
 }
 
 /** Read only ACKNOWLEDGEMENT_SUMMARY partitions required by this card. */
-function getAcknowledgementSummarySegmentData(filters) {
+function getAcknowledgementSummarySegmentData_(filters) {
   const manifest = requireCacheManifest_();
   const f = normalizeSegmentFilters_({ acknowledgementSummary: filters || {} });
   return getAcknowledgementSummarySegmentData_(manifest, f.acknowledgementSummary);
 }
 
 /** Read only CUSTOMER_STATUS_SUMMARY partitions required by this card. */
-function getStatusSummarySegmentData(filters) {
+function getStatusSummarySegmentData_(filters) {
   const manifest = requireCacheManifest_();
   const f = normalizeSegmentFilters_({ statusSummary: filters || {} });
   return getStatusSummarySegmentData_(manifest, f.statusSummary);
@@ -319,7 +319,7 @@ function getVisitSummaryCustomers(filters) {
 
 /** Called only by the Refresh button: sync appended rows, then reload the map, dual trend and combined visit summary. */
 function refreshDashboardData(filters) {
-  const syncResult = syncSourceToJsonCache(false);
+  const syncResult = syncSourceToJsonCacheAdmin_(false);
   const data = getDashboardBootstrap();
   data.filters = normalizeSegmentFilters_(filters || {});
   data.meta.sync = syncResult;
@@ -327,7 +327,7 @@ function refreshDashboardData(filters) {
 }
 
 /** Customer history opens only this customer's monthly JSON files. */
-function getCustomerHistory(customerCode) {
+function getCustomerHistory_(customerCode) {
   const code = cleanText_(customerCode);
   if (!code) throw new Error('Kode pelanggan tidak boleh kosong.');
 
@@ -396,7 +396,7 @@ function getCustomerProfileByMarker(customerLookupKey, unit) {
   if (!code) throw new Error('Kode pelanggan tidak boleh kosong.');
 
   try {
-    const profile = getCustomerHistory(code);
+    const profile = getCustomerHistory_(code);
     if (profile && profile.customer) {
       // Preserve the existing visit-history response for visited customers.
       return profile;
@@ -1311,7 +1311,7 @@ function copyLatestMapFields_(target, source) {
 }
 
 /** Lightweight source diagnostic: reads the header area and row counters only. */
-function diagnoseSource() {
+function diagnoseSource_() {
   const context = getSourceContext_();
   const manifest = readCacheManifest_();
   return {
@@ -1329,7 +1329,7 @@ function diagnoseSource() {
 }
 
 /** Detailed JSON cache diagnostic. */
-function diagnoseJsonCache() {
+function diagnoseJsonCache_() {
   const manifest = readCacheManifest_();
   if (!manifest) return { initialized: false, message: 'Belum ada JSON cache.' };
   return {
@@ -1347,8 +1347,8 @@ function diagnoseJsonCache() {
 }
 
 /** Force a full rebuild. Run from Apps Script editor after editing/deleting old source rows. */
-function rebuildJsonCache() {
-  return syncSourceToJsonCache(true);
+function rebuildJsonCache_() {
+  return syncSourceToJsonCacheAdmin_(true);
 }
 
 // -----------------------------------------------------------------------------
@@ -1356,7 +1356,7 @@ function rebuildJsonCache() {
 // -----------------------------------------------------------------------------
 
 /** Public sync function. The script lock prevents two refreshes writing the same shard. */
-function syncSourceToJsonCache(forceFull) {
+function syncSourceToJsonCacheAdmin_(forceFull) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Tunggu proses tersebut selesai lalu coba kembali.');
   try {
