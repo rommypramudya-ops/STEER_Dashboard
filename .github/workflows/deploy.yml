@@ -1,10 +1,10 @@
-name: Deploy STEER Dashboard to Apps Script
+name: Push STEER Dashboard source to Apps Script
 
 on:
   workflow_dispatch:
     inputs:
-      confirm_production:
-        description: "Confirm that this reviewed commit may replace production Apps Script source and update the existing Web App deployment."
+      confirm_push:
+        description: "Confirm that this reviewed commit may replace the Apps Script project source. This workflow does not deploy the Web App."
         required: true
         type: boolean
         default: false
@@ -13,12 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    name: Manual production deployment
-    if: ${{ inputs.confirm_production == true }}
+  push:
+    name: Manual Apps Script source push
+    if: ${{ inputs.confirm_push == true }}
     runs-on: ubuntu-latest
-    env:
-      DASHBOARD_DEPLOYMENT_ID: "AKfycby9wwlXuXlPTzr_n0ZtN3cJgl3TzzL1XwtiYjMGhn_5d_NVHZtmdKUJOQCPyzPwuI_nBA"
 
     steps:
       - name: Checkout reviewed source
@@ -29,7 +27,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Validate before deployment
+      - name: Validate before push
         run: npm run validate
 
       - name: Install clasp
@@ -53,14 +51,8 @@ jobs:
           printf '%s' "$CLASP_JSON" > .clasp.json
           node -e "const c=require('./.clasp.json'); if(!c.scriptId) process.exit(1);"
 
-      - name: Push Apps Script source
+      - name: Push Apps Script source only
         run: clasp push --force
-
-      - name: Update the existing Web App deployment
-        run: |
-          clasp create-deployment \
-            --deploymentId "$DASHBOARD_DEPLOYMENT_ID" \
-            --description "GitHub Actions ${GITHUB_SHA:0:12}"
 
       - name: Remove temporary credentials
         if: always()
