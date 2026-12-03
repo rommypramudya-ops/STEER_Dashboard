@@ -40,7 +40,20 @@ async function main() {
   assert.equal(allMap.coverage.totalCustomers, 1000);
   assert.equal(allMap.coverage.visitedCustomers, 350);
   assert.equal(allMap.totalVisits, 500);
-  assert.equal(allMap.customersWithoutGps, 0);
+  const expectedValidGpsVisits = window.STEER_MOCK_DATA.visits.filter(v => {
+    const p = v.visitCoordinates;
+    return !!p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) &&
+      Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180 &&
+      !(Math.abs(Number(p.lat)) < 0.01 && Math.abs(Number(p.lng)) < 0.01);
+  }).length;
+  assert.equal(allMap.validGpsVisitCount, expectedValidGpsVisits, 'GPS KPI must count valid visit records only');
+  assert.equal(allMap.invalidGpsVisitCount, 500 - expectedValidGpsVisits, 'invalid GPS KPI must count invalid visit records only');
+  assert.equal(allMap.customersWithGps, expectedValidGpsVisits);
+  assert.equal(allMap.customersWithoutGps, 500 - expectedValidGpsVisits);
+  const invalidGpsCustomers = await api.getInvalidGpsVisitCustomers({ month: 'ALL' });
+  assert.equal(invalidGpsCustomers.totalInvalidGpsVisits, allMap.invalidGpsVisitCount);
+  assert.ok(invalidGpsCustomers.uniqueCustomers > 0);
+  assert.ok(invalidGpsCustomers.customers.every(c => c.invalidVisitCount > 0));
 
   const latestValidGpsByCustomer = new Map();
   window.STEER_MOCK_DATA.visits.forEach(function (visit) {
@@ -78,6 +91,16 @@ async function main() {
     const monthUnique = new Set(monthVisits.map(v => v.customerCode)).size;
     assert.equal(monthMap.period.totalVisits, monthVisits.length, 'monthly map period count must respect month filter');
     assert.equal(monthMap.period.visitedCustomers, monthUnique, 'monthly map period must count unique visited customers');
+    const monthValidGps = monthVisits.filter(v => {
+      const p = v.visitCoordinates;
+      return !!p && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) &&
+        Math.abs(Number(p.lat)) <= 90 && Math.abs(Number(p.lng)) <= 180 &&
+        !(Math.abs(Number(p.lat)) < 0.01 && Math.abs(Number(p.lng)) < 0.01);
+    }).length;
+    assert.equal(monthMap.validGpsVisitCount, monthValidGps, 'monthly valid GPS KPI must count visit records');
+    assert.equal(monthMap.invalidGpsVisitCount, monthVisits.length - monthValidGps, 'monthly invalid GPS KPI must count visit records');
+    const monthInvalidList = await api.getInvalidGpsVisitCustomers({ month: month });
+    assert.equal(monthInvalidList.totalInvalidGpsVisits, monthMap.invalidGpsVisitCount, 'invalid GPS detail must match month KPI');
     assert.equal(monthMap.totalVisits, 500, 'headline total visits must remain all-time when map month changes');
     assert.equal(monthMap.coverage.visitedCustomers, 350, 'headline customer coverage must remain all-time when map month changes');
     monthVisitTotal += monthMap.period.totalVisits;
@@ -128,7 +151,7 @@ async function main() {
   const noGpsMarker = noGpsMap.markers.find(m => m.customerCode === noGpsCustomer.customerCode);
   assert.equal(noGpsMarker.lat, null);
   assert.equal(noGpsMarker.lng, null);
-  assert.equal(noGpsMap.customersWithoutGps, 1);
+  assert.equal(noGpsMap.customersWithoutCoordinates, 1, 'customers without map coordinates must be tracked separately from invalid visit GPS');
   assert.equal(noGpsMap.totalCustomers, 1000, 'customers without GPS must remain in customer coverage');
 
   const duplicateWindow = { setTimeout: setTimeout };
