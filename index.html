@@ -2071,6 +2071,185 @@
       color:#FFE0A6;background:rgba(133,85,15,.22);border-color:rgba(245,184,83,.28);
     }
 
+
+    /* Dark mode correction v2: high-specificity coverage surfaces + readable dynamic matrix labels.
+       All Leaflet marker/pointer colours remain untouched. */
+    :root[data-theme="dark"] #visitCoveragePanel {
+      color:#EAF3FB !important;
+      border:1px solid rgba(137,184,211,.25) !important;
+      background:
+        radial-gradient(ellipse at 0% 0%,rgba(41,171,224,.19),transparent 48%),
+        radial-gradient(ellipse at 100% 100%,rgba(5,135,67,.16),transparent 48%),
+        linear-gradient(135deg,rgba(22,48,69,.9),rgba(13,34,51,.86) 58%,rgba(13,43,36,.82)) !important;
+      box-shadow:0 15px 36px rgba(0,0,0,.23),inset 0 1px 0 rgba(255,255,255,.075) !important;
+      backdrop-filter:blur(22px) saturate(145%) !important;
+      -webkit-backdrop-filter:blur(22px) saturate(145%) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel::before {
+      background:linear-gradient(90deg,#29ABE0 0%,#058743 48%,#A6CE3A 82%,rgba(251,170,27,.65) 100%) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .section-title {
+      color:#F0F7FD !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .summary-coverage-note,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-column-heading,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-column-heading small,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-overview-topline,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-label,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-ident span,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-progress-meta,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-foot,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-progress > span {
+      color:#B9CBD9 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row {
+      color:#EAF3FB !important;
+      border:1px solid rgba(139,183,207,.2) !important;
+      background:
+        radial-gradient(ellipse at 0% 0%,rgba(41,171,224,.12),transparent 58%),
+        linear-gradient(120deg,rgba(27,55,76,.86),rgba(16,39,56,.76)) !important;
+      box-shadow:0 5px 14px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.055) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.blue {
+      border-left:3px solid #42BDEB !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.green {
+      border-left:3px solid #B7DF61 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row:hover {
+      border-color:rgba(78,190,225,.42) !important;
+      box-shadow:0 8px 18px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-ident {
+      border-left-color:#42BDEB !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.green .coverage-unit-ident {
+      border-left-color:#B7DF61 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-ident strong {
+      color:#EAF7FF !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-percent {
+      color:#A9E7FF !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.green .coverage-unit-percent {
+      color:#C8EF91 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-progress-meta b,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-progress-meta strong {
+      color:#E7F4FC !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.green .coverage-unit-progress-meta b,
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-unit-row.green .coverage-unit-progress-meta strong {
+      color:#D2F2A6 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-track {
+      background:rgba(194,219,235,.18) !important;
+      box-shadow:inset 0 1px 3px rgba(0,0,0,.28) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-fill {
+      filter:brightness(1.16) saturate(1.12);
+      box-shadow:0 0 9px rgba(41,171,224,.2);
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-overview {
+      color:#EAF3FB !important;
+      border:1px solid rgba(139,190,214,.25) !important;
+      background:
+        radial-gradient(circle at 88% 8%,rgba(41,171,224,.2),transparent 43%),
+        radial-gradient(circle at 8% 100%,rgba(5,135,67,.17),transparent 48%),
+        linear-gradient(145deg,rgba(25,54,75,.9),rgba(16,43,58,.84) 60%,rgba(17,48,39,.82)) !important;
+      box-shadow:0 7px 18px rgba(0,0,0,.17),inset 0 1px 0 rgba(255,255,255,.07) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-overview-topline {
+      color:#D2E4F0 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-overview-topline i {
+      background:#63D49A !important;
+      box-shadow:0 0 0 4px rgba(99,212,154,.15) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-donut-track {
+      stroke:rgba(190,216,231,.2) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-donut-center strong {
+      background:linear-gradient(120deg,#83DFFF 0%,#8CE2B0 90%) !important;
+      -webkit-background-clip:text !important;
+      background-clip:text !important;
+      color:transparent !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-donut-center span {
+      color:#C0D2E0 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-count {
+      color:#8EDFFF !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-count span {
+      color:#B9CBD9 !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-stat-line {
+      color:#D1DFEA !important;
+      background:rgba(5,18,30,.3) !important;
+      border-color:rgba(157,190,211,.17) !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-stat-line strong {
+      color:#F3F8FC !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-stat-dot.remaining {
+      background:#8299AA !important;
+    }
+    :root[data-theme="dark"] #visitCoveragePanel .coverage-total-progress > span {
+      color:#C0D2E0 !important;
+    }
+
+    /* Matrix headings contain inline colours from the data renderer; force accessible dark-mode text. */
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix thead th,
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix thead th[style] {
+      color:#DCEAF5 !important;
+      background:linear-gradient(105deg,rgba(41,171,224,.2),rgba(5,135,67,.16)) !important;
+      border-color:rgba(147,184,207,.2) !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix thead th[style] {
+      border-bottom-color:var(--category-tone,#56C7ED) !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tbody td {
+      color:#E0EAF3 !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix td.unit-label {
+      color:#D6F0FF !important;
+      background:rgba(41,171,224,.15) !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .unit-name-chip {
+      color:#C8EDFF !important;
+      background:rgba(41,171,224,.22) !important;
+      border:1px solid rgba(90,194,231,.2);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .status-name-text {
+      color:#F4F8FC !important;
+      text-shadow:0 1px 1px rgba(0,0,0,.2);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix td.row-total-value {
+      color:#F0F7FC !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn {
+      color:#C4EEFF !important;
+      background:rgba(41,171,224,.2) !important;
+      border:1px solid rgba(91,194,231,.23);
+      text-decoration:none;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn:disabled {
+      color:#91A4B5 !important;
+      background:rgba(255,255,255,.045) !important;
+      border-color:transparent !important;
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tr.table-total td {
+      color:#EDFAF1 !important;
+    }
+    :root[data-theme="dark"] #chartPanel .dual-chart-title {
+      color:#F0F7FD !important;
+    }
+    :root[data-theme="dark"] #chartPanel .chart-wrap {
+      color:#DCEAF5 !important;
+    }
+
 </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
