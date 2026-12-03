@@ -236,7 +236,7 @@ if (backend && html) {
   if (!coveragePanelMarkup ||
       coveragePanelMarkup.includes('summaryMonthFilter') ||
       !coveragePanelMarkup.includes('Cakupan Kunjungan Customer') ||
-      !coveragePanelMarkup.includes('Pelanggan yang sudah dikunjungi / total customer master') ||
+      !coveragePanelMarkup.includes('Pelanggan yang sudah dikunjungi / Total Customer master') ||
       !html.includes("'% dari Total Customer · '") ||
       !html.includes("normalizeFilterValue(value) !== 'belum dikunjungi'") ||
       !html.includes("normalizeFilterValue(value) !== 'tidak diketahui'") ||
