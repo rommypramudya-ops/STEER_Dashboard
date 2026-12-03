@@ -57,47 +57,68 @@ function CG_addMenu_() {
 
 /** Creates coordinate/metadata columns and the dedicated cache sheet. */
 function CG_setup() {
-  const sheet = CG_getTargetSheet_();
-  const cols = CG_ensureColumns_(sheet);
-  CG_getCacheSheet_();
-  // Setup is intentionally manual-only. Users can explicitly enable nightly automation from the sheet menu.
-  CG_stopAuto_();
-  SpreadsheetApp.getUi().alert(
-    'GEOCODER READY\n\n' +
-    'Target: ' + CG_CONFIG.SHEET_NAME + '\n' +
-    'Address: ' + CG_columnLetter_(cols.address) + '\n' +
-    'Latitude: ' + CG_columnLetter_(cols.latitude) + '\n' +
-    'Longitude: ' + CG_columnLetter_(cols.longitude) + '\n\n' +
-    'Geocoding berjalan melalui menu Google Sheets. Automatic batch tidak aktif secara default.'
-  );
+  const ui = SpreadsheetApp.getUi();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    ui.alert('Proses dashboard/geocoder lain sedang berjalan. Coba kembali beberapa saat lagi.');
+    return;
+  }
+  try {
+    const sheet = CG_getTargetSheet_();
+    const cols = CG_ensureColumns_(sheet);
+    CG_getCacheSheet_();
+    // Setup is intentionally manual-only. Users can explicitly enable nightly automation from the sheet menu.
+    CG_stopAuto_();
+    ui.alert(
+      'GEOCODER READY\n\n' +
+      'Target: ' + CG_CONFIG.SHEET_NAME + '\n' +
+      'Address: ' + CG_columnLetter_(cols.address) + '\n' +
+      'Latitude: ' + CG_columnLetter_(cols.latitude) + '\n' +
+      'Longitude: ' + CG_columnLetter_(cols.longitude) + '\n\n' +
+      'Geocoding berjalan melalui menu Google Sheets. Automatic batch tidak aktif secara default.'
+    );
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Displays up to ten address/query samples without making Maps requests. */
 function CG_testAddress() {
-  const sheet = CG_getTargetSheet_();
-  const cols = CG_ensureColumns_(sheet);
-  const lastRow = sheet.getLastRow();
-  if (lastRow < 2) {
-    SpreadsheetApp.getUi().alert('Belum ada data pelanggan.');
+  const ui = SpreadsheetApp.getUi();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    ui.alert('Proses dashboard/geocoder lain sedang berjalan. Coba kembali beberapa saat lagi.');
     return;
   }
-  const rows = sheet.getRange(2, 1, Math.min(10, lastRow - 1), sheet.getLastColumn()).getDisplayValues();
-  const lines = rows.map(function(row, i) {
-    const address = CG_cleanAddress_(row[cols.address - 1]);
-    const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
-    return (i + 2) + '. ' + (query || '[ALAMAT KOSONG / TIDAK VALID]');
-  });
-  SpreadsheetApp.getUi().alert('SAMPLE GEOCODING QUERY\n\n' + lines.join('\n'));
+  try {
+    const sheet = CG_getTargetSheet_();
+    const cols = CG_ensureColumns_(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      ui.alert('Belum ada data pelanggan.');
+      return;
+    }
+    const rows = sheet.getRange(2, 1, Math.min(10, lastRow - 1), sheet.getLastColumn()).getDisplayValues();
+    const lines = rows.map(function(row, i) {
+      const address = CG_cleanAddress_(row[cols.address - 1]);
+      const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
+      return (i + 2) + '. ' + (query || '[ALAMAT KOSONG / TIDAK VALID]');
+    });
+    ui.alert('SAMPLE GEOCODING QUERY\n\n' + lines.join('\n'));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Menu wrapper: runs one batch and shows its result. */
 function CG_runBatchFromMenu() {
+  const ui = SpreadsheetApp.getUi();
   const result = CG_processBatch_();
   if (result.busy) {
-    SpreadsheetApp.getUi().alert('GEOCODER SEDANG BERJALAN\n\nBatch lain masih memproses data. Coba kembali setelah proses selesai.');
+    ui.alert('GEOCODER SEDANG BERJALAN\n\nBatch lain masih memproses data. Coba kembali setelah proses selesai.');
     return;
   }
-  SpreadsheetApp.getUi().alert(
+  ui.alert(
     'BATCH SELESAI\n\n' +
     'Diproses: ' + result.processed + '\n' +
     'Berhasil: ' + result.success + '\n' +
@@ -108,8 +129,18 @@ function CG_runBatchFromMenu() {
   );
 }
 
+function CG_isOwnTrigger_(event) {
+  const triggerUid = event && String(event.triggerUid || '');
+  if (!triggerUid) return false;
+  return ScriptApp.getProjectTriggers().some(function(trigger) {
+    return trigger.getHandlerFunction() === 'CG_autoGeocodeBatch' &&
+      String(trigger.getUniqueId()) === triggerUid;
+  });
+}
+
 /** Trigger entry point; geocoding is allowed only during the configured Jakarta-time window. */
-function CG_autoGeocodeBatch() {
+function CG_autoGeocodeBatch(e) {
+  if (!CG_isOwnTrigger_(e)) return;
   const localHour = Number(Utilities.formatDate(new Date(), CG_CONFIG.TIME_ZONE, 'H'));
   if (localHour < CG_CONFIG.ACTIVE_START_HOUR || localHour >= CG_CONFIG.ACTIVE_END_HOUR) return;
   CG_processBatch_();
@@ -211,27 +242,40 @@ function CG_processBatch_() {
 
 /** Reopens failed rows for one explicit retry; cached NOT_FOUND is bypassed. */
 function CG_retryFailed() {
-  const sheet = CG_getTargetSheet_();
-  const cols = CG_ensureColumns_(sheet);
-  const lastRow = sheet.getLastRow();
-  let count = 0;
-  if (lastRow >= 2) {
-    const statuses = sheet.getRange(2, cols.status, lastRow - 1, 1).getDisplayValues();
-    statuses.forEach(function(row, i) {
-      const status = String(row[0] || '').trim().toUpperCase();
-      if (status === 'NOT_FOUND' || status === 'ERROR') {
-        sheet.getRange(i + 2, cols.status).setValue('RETRY');
-        count++;
-      }
-    });
+  const ui = SpreadsheetApp.getUi();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) {
+    ui.alert('Proses dashboard/geocoder lain sedang berjalan. Coba kembali beberapa saat lagi.');
+    return;
   }
-  SpreadsheetApp.getUi().alert(count + ' baris disiapkan untuk retry. Jalankan "Process next batch" untuk memprosesnya.');
+  try {
+    const sheet = CG_getTargetSheet_();
+    const cols = CG_ensureColumns_(sheet);
+    const lastRow = sheet.getLastRow();
+    let count = 0;
+    if (lastRow >= 2) {
+      const range = sheet.getRange(2, cols.status, lastRow - 1, 1);
+      const statuses = range.getDisplayValues();
+      statuses.forEach(function(row) {
+        const status = String(row[0] || '').trim().toUpperCase();
+        if (status === 'NOT_FOUND' || status === 'ERROR') {
+          row[0] = 'RETRY';
+          count++;
+        }
+      });
+      if (count) range.setValues(statuses);
+    }
+    ui.alert(count + ' baris disiapkan untuk retry. Jalankan "Process next batch" untuk memprosesnya.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Enables a persistent 10-minute trigger; geocoding itself is restricted to 00:00–06:00 WIB. */
 function CG_startAuto() {
+  const ui = SpreadsheetApp.getUi();
   CG_installNightlyAutomation_();
-  SpreadsheetApp.getUi().alert('Nightly auto geocoding aktif. Batch maksimal 20 alamat berjalan setiap 10 menit hanya pukul 00:00–06:00 WIB. Di luar jam tersebut trigger tidak melakukan geocoding.');
+  ui.alert('Nightly auto geocoding aktif. Batch maksimal 20 alamat berjalan setiap 10 menit hanya pukul 00:00–06:00 WIB. Di luar jam tersebut trigger tidak melakukan geocoding.');
 }
 
 function CG_installNightlyAutomation_() {
@@ -244,8 +288,9 @@ function CG_installNightlyAutomation_() {
 
 /** User-facing stop action. */
 function CG_stopAuto() {
+  const ui = SpreadsheetApp.getUi();
   CG_stopAuto_();
-  SpreadsheetApp.getUi().alert('Nightly auto geocoding dihentikan.');
+  ui.alert('Nightly auto geocoding dihentikan.');
 }
 
 /** Internal trigger cleanup. */
