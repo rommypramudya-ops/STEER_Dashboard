@@ -101,9 +101,9 @@ async function main() {
   assert.ok(unvisitedProfile.customer.masterCoordinates);
   assert.ok(unvisitedProfile.customer.masterAddress);
 
-  assert.equal(/google\\.script/.test(html), false, 'frontend must not contain Google Apps Script calls');
+  assert.equal(html.includes('google.script'), false, 'frontend must not contain Google Apps Script calls');
   assert.ok(html.indexOf('./mock-data.js') < html.indexOf('./steer-api.js'), 'mock data must load before standalone API');
-  const inlineScripts = Array.from(html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)).map(match => match[1]);
+  const inlineScripts = html.split('<script>').slice(1).map(block => block.split('</script>')[0]);
   inlineScripts.forEach((source, index) => new Function(source));
   console.log('PASS standalone data/API smoke tests');
   console.log('PASS 1,000 customers / 500 visits / 350 visited / 650 unvisited');
