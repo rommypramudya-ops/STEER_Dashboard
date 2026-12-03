@@ -216,6 +216,7 @@ if (backend && html) {
     'statusVisitChart',
     'acknowledgementVisitChart',
     'visitMatrixSummary',
+    'visitCoverageBreakdown',
     'summaryCustomerModal',
     'customerProfileModal',
     'customerProfileModalContent',
@@ -227,7 +228,9 @@ if (backend && html) {
   else pass('Dashboard UI required elements');
 
   if (!backend.includes('getCustomerCoverageSummary_(manifest)') ||
-      !backend.includes('cv_coverage_v1_') ||
+      !backend.includes('cv_coverage_v2_') ||
+      !backend.includes('statusBreakdown: breakdown') ||
+      !backend.includes("status: columns.status >= 0 ? canonicalCustomerStatusLabel_(row[columns.status]) : 'Active'") ||
       !backend.includes('cache.put(cacheKey, JSON.stringify(summary), 900)') ||
       !backend.includes('compareVisitLocationWithMaster_') ||
       !html.includes('openSummaryCustomerProfile(customerLookupKey)')) {
