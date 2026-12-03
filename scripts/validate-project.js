@@ -217,6 +217,7 @@ if (backend && html) {
     'acknowledgementVisitChart',
     'visitMatrixSummary',
     'visitCoverageBreakdown',
+    'visitCoveragePanel',
     'summaryCustomerModal',
     'customerProfileModal',
     'customerProfileModalContent',
@@ -226,6 +227,26 @@ if (backend && html) {
   const missingIds = requiredIds.filter((id) => !ids.includes(id));
   if (missingIds.length) fail('Dashboard UI structure', 'Missing element IDs: ' + missingIds.join(', '));
   else pass('Dashboard UI required elements');
+
+  const coveragePanelStart = html.indexOf('id="visitCoveragePanel"');
+  const coveragePanelEnd = html.indexOf('</section>', coveragePanelStart);
+  const coveragePanelMarkup = coveragePanelStart >= 0 && coveragePanelEnd >= 0
+    ? html.slice(coveragePanelStart, coveragePanelEnd)
+    : '';
+  if (!coveragePanelMarkup ||
+      coveragePanelMarkup.includes('summaryMonthFilter') ||
+      !coveragePanelMarkup.includes('Cakupan Kunjungan Customer') ||
+      !coveragePanelMarkup.includes('Pelanggan yang sudah dikunjungi / total customer master') ||
+      !html.includes("'% dari Total Customer · '") ||
+      !html.includes("normalizeFilterValue(value) !== 'belum dikunjungi'") ||
+      !html.includes("normalizeFilterValue(value) !== 'tidak diketahui'") ||
+      !html.includes("{ value: 'Sudah dikunjungi', label: 'Sudah Dikunjungi' }") ||
+      !html.includes("{ value: 'Belum dikunjungi', label: 'Belum' }") ||
+      !html.includes("(m.isVisitedInFilter ? 'Sudah dikunjungi' : 'Belum dikunjungi')")) {
+    fail('Customer coverage cards and map filter contract', 'Coverage must be independent of the monthly filter, and map filters must exclude invalid options and use the two visit states.');
+  } else {
+    pass('Independent customer coverage card and simplified map filter contract');
+  }
 
   if (!backend.includes('getCustomerCoverageSummary_(manifest)') ||
       !backend.includes('cv_coverage_v2_') ||
