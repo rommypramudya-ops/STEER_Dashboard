@@ -122,7 +122,14 @@
     .summary-subcard-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 5px; }
     .summary-coverage-note { color: #8791A1; font-size: 10px; line-height: 1.45; margin-bottom: 14px; }
     .coverage-breakdown { display: flex; flex-direction: column; gap: 12px; }
-    .coverage-unit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .coverage-unit-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+    .coverage-unit-metrics, .coverage-grand-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .coverage-unit-metrics > div, .coverage-grand-metrics > div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .coverage-unit-metrics span, .coverage-grand-metrics span { color:var(--muted); font-size:10px; }
+    .coverage-unit-metrics strong, .coverage-grand-metrics strong { color:var(--navy); font-size:15px; font-variant-numeric:tabular-nums; }
+    .coverage-unit-metrics .coverage-unit-total { border-left:1px solid var(--line); padding-left:9px; }
+    .coverage-grand-heading { color:var(--navy); font-size:11px; font-weight:800; margin-bottom:9px; }
+    .coverage-grand-metrics { margin-bottom:10px; }
     .coverage-unit-card { min-width:0; padding:13px; border:1px solid var(--line,#e5e7eb); border-radius:12px; background:var(--surface,#fff); }
     .coverage-unit-heading { font-weight:700; font-size:13px; margin-bottom:9px; color:var(--text,#17212b); }
     .coverage-unit-total { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; margin-bottom:7px; }
@@ -134,7 +141,6 @@
     }
     @media (max-width:700px) {
       .visit-summary-grid { grid-template-columns: 1fr; }
-      .coverage-unit-grid { grid-template-columns:1fr; }
       .visit-summary-grid > .summary-panel { height: auto; }
     }
     .coverage-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; }
@@ -669,48 +675,44 @@
         container.innerHTML = '<div class="coverage-loading">Data cakupan per unit belum tersedia. Klik Refresh untuk memperbarui cache.</div>';
         return;
       }
-      const definitions = [
-        { key: 'Active', label: 'Active', css: 'active' },
-        { key: 'Bad Debt', label: 'Baddebt', css: 'baddebt' },
-        { key: 'Other', label: 'Status lain', css: 'other' }
+
+      const unitOrder = [
+        { key: 'Feedmill Sidoarjo', label: 'SDA — Feedmill Sidoarjo' },
+        { key: 'Feedmill Balaraja', label: 'BLJ — Feedmill Balaraja' }
       ];
-      function row(item, label, css) {
-        const visited = Number(item && item.visited || 0);
-        const total = Number(item && item.total || 0);
-        const percent = Number(item && item.coveragePercent || 0);
-        const width = Math.max(0, Math.min(100, percent));
-        return '<div class="coverage-row ' + css + '">' +
-          '<div class="coverage-status">' + label + '</div>' +
-          '<div class="coverage-main"><div class="coverage-values">' +
-          '<span class="coverage-count">' + formatNumber(visited) + ' / ' + formatNumber(total) + '</span>' +
-          '<span class="coverage-percent">' + percent.toFixed(2) + '%</span></div>' +
-          '<div class="coverage-track"><div class="coverage-fill" style="width:' + width + '%"></div></div></div></div>';
-      }
-      const unitNames = Object.keys(units).sort((a, b) => a.localeCompare(b, 'id'));
       let html = '<div class="coverage-unit-grid">';
-      unitNames.forEach(function (unitName) {
-        const unit = units[unitName];
+      unitOrder.forEach(function (definition) {
+        const unit = units[definition.key] || { visited: 0, total: 0, remaining: 0, coveragePercent: 0 };
+        const visited = Number(unit.visited || 0);
+        const total = Number(unit.total || 0);
+        const remaining = Math.max(0, total - visited);
+        const percent = Number(unit.coveragePercent || 0);
         html += '<section class="coverage-unit-card">' +
-          '<div class="coverage-unit-heading">' + escapeHtml(unitName) + '</div>' +
-          '<div class="coverage-unit-total">' +
-          '<span>' + formatNumber(unit.visited || 0) + ' / ' + formatNumber(unit.total || 0) + ' customer</span>' +
-          '<strong>' + Number(unit.coveragePercent || 0).toFixed(2) + '%</strong></div>' +
+          '<div class="coverage-unit-heading">' + definition.label + '</div>' +
+          '<div class="coverage-unit-metrics">' +
+            '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visited) + '</strong></div>' +
+            '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remaining) + '</strong></div>' +
+            '<div class="coverage-unit-total"><span>Total Customer</span><strong>' + formatNumber(total) + '</strong></div>' +
+          '</div>' +
           '<div class="coverage-track coverage-unit-track"><div class="coverage-fill" style="width:' +
-          Math.max(0, Math.min(100, Number(unit.coveragePercent || 0))) + '%"></div></div>';
-        definitions.forEach(function (definition) {
-          const item = (unit.statusBreakdown || {})[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
-          if (definition.key !== 'Other' || Number(item.total || 0) > 0) {
-            html += row(item, definition.label, definition.css);
-          }
-        });
-        html += '</section>';
+          Math.max(0, Math.min(100, percent)) + '%"></div></div>' +
+          '<div class="coverage-percent">' + percent.toFixed(2) + '% cakupan</div>' +
+          '</section>';
       });
-      const total = {
-        visited: Number(coverage.visitedCustomers || 0),
-        total: Number(coverage.totalCustomers || 0),
-        coveragePercent: Number(coverage.coveragePercent || 0)
-      };
-      html += '</div><div class="coverage-grand-total">' + row(total, 'TOTAL SELURUH UNIT', 'total') + '</div>';
+
+      const visitedTotal = Number(coverage.visitedCustomers || 0);
+      const masterTotal = Number(coverage.totalCustomers || 0);
+      const remainingTotal = Math.max(0, masterTotal - visitedTotal);
+      const totalPercent = Number(coverage.coveragePercent || 0);
+      html += '</div><div class="coverage-grand-total">' +
+        '<div class="coverage-grand-heading">TOTAL SELURUH UNIT</div>' +
+        '<div class="coverage-grand-metrics">' +
+          '<div><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
+          '<div><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
+          '<div><span>Total Customer</span><strong>' + formatNumber(masterTotal) + '</strong></div>' +
+        '</div><div class="coverage-track"><div class="coverage-fill" style="width:' +
+        Math.max(0, Math.min(100, totalPercent)) + '%"></div></div>' +
+        '<div class="coverage-percent">' + totalPercent.toFixed(2) + '% cakupan</div></div>';
       container.innerHTML = html;
     }
 
@@ -736,7 +738,6 @@
         values.sort();
         const items = [{ value: 'ALL', label: 'ALL' }].concat(values.map(function (value) { return { value: value, label: value }; }));
         setSelectOptions(id, items, current);
-        select.options[0].textContent = label + ': ALL';
       });
 
       const visitSelect = document.getElementById('mapVisitStatusFilter');
@@ -746,7 +747,6 @@
         { value: 'Sudah dikunjungi', label: 'Sudah Dikunjungi' },
         { value: 'Belum dikunjungi', label: 'Belum' }
       ], visitCurrent);
-      visitSelect.options[0].textContent = 'Status Kunjungan: ALL';
     }
 
     function renderMap(markers) {
