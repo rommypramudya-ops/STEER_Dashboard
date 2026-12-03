@@ -115,6 +115,14 @@
     .summary-subcard-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 5px; }
     .summary-coverage-note { color: #8791A1; font-size: 10px; line-height: 1.45; margin-bottom: 14px; }
     .coverage-breakdown { display: flex; flex-direction: column; gap: 12px; }
+    .coverage-unit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .coverage-unit-card { min-width:0; padding:13px; border:1px solid var(--line,#e5e7eb); border-radius:12px; background:var(--surface,#fff); }
+    .coverage-unit-heading { font-weight:700; font-size:13px; margin-bottom:9px; color:var(--text,#17212b); }
+    .coverage-unit-total { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; margin-bottom:7px; }
+    .coverage-unit-total strong { font-size:13px; }
+    .coverage-unit-track { margin-bottom:11px; }
+    .coverage-grand-total { margin-top:12px; padding-top:10px; border-top:1px solid var(--line,#e5e7eb); }
+    @media (max-width:700px) { .coverage-unit-grid { grid-template-columns:1fr; } }
     .coverage-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; }
     .coverage-status { font-size: 10px; font-weight: 800; color: #596273; }
     .coverage-main { min-width: 0; }
@@ -641,9 +649,9 @@
     function renderVisitCoverageBreakdown(coverage) {
       const container = document.getElementById('visitCoverageBreakdown');
       if (!container) return;
-      const breakdown = coverage && coverage.statusBreakdown ? coverage.statusBreakdown : null;
-      if (!breakdown) {
-        container.innerHTML = '<div class="coverage-loading">Data cakupan per status belum tersedia. Klik Refresh untuk memperbarui cache.</div>';
+      const units = coverage && coverage.unitBreakdown ? coverage.unitBreakdown : null;
+      if (!units) {
+        container.innerHTML = '<div class="coverage-loading">Data cakupan per unit belum tersedia. Klik Refresh untuk memperbarui cache.</div>';
         return;
       }
       const definitions = [
@@ -663,17 +671,31 @@
           '<span class="coverage-percent">' + percent.toFixed(2) + '%</span></div>' +
           '<div class="coverage-track"><div class="coverage-fill" style="width:' + width + '%"></div></div></div></div>';
       }
-      let html = '';
-      definitions.forEach(function (definition) {
-        const item = breakdown[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
-        if (definition.key !== 'Other' || Number(item.total || 0) > 0) html += row(item, definition.label, definition.css);
+      const unitNames = Object.keys(units).sort((a, b) => a.localeCompare(b, 'id'));
+      let html = '<div class="coverage-unit-grid">';
+      unitNames.forEach(function (unitName) {
+        const unit = units[unitName];
+        html += '<section class="coverage-unit-card">' +
+          '<div class="coverage-unit-heading">' + escapeHtml(unitName) + '</div>' +
+          '<div class="coverage-unit-total">' +
+          '<span>' + formatNumber(unit.visited || 0) + ' / ' + formatNumber(unit.total || 0) + ' customer</span>' +
+          '<strong>' + Number(unit.coveragePercent || 0).toFixed(2) + '%</strong></div>' +
+          '<div class="coverage-track coverage-unit-track"><div class="coverage-fill" style="width:' +
+          Math.max(0, Math.min(100, Number(unit.coveragePercent || 0))) + '%"></div></div>';
+        definitions.forEach(function (definition) {
+          const item = (unit.statusBreakdown || {})[definition.key] || { visited: 0, total: 0, coveragePercent: 0 };
+          if (definition.key !== 'Other' || Number(item.total || 0) > 0) {
+            html += row(item, definition.label, definition.css);
+          }
+        });
+        html += '</section>';
       });
       const total = {
         visited: Number(coverage.visitedCustomers || 0),
         total: Number(coverage.totalCustomers || 0),
         coveragePercent: Number(coverage.coveragePercent || 0)
       };
-      html += row(total, 'TOTAL', 'total');
+      html += '</div><div class="coverage-grand-total">' + row(total, 'TOTAL SELURUH UNIT', 'total') + '</div>';
       container.innerHTML = html;
     }
 
