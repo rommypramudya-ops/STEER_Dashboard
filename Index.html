@@ -637,7 +637,7 @@
         ? ' · ' + formatNumber(coverage.unmatchedVisitedCustomers) + ' kode kunjungan tidak cocok master'
         : '';
       const coverageNote = coverage.coveragePercent !== undefined
-        ? coverage.coveragePercent + '% dari customer master · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
+        ? coverage.coveragePercent + '% dari Total Customer · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
         : 'Dikunjungi / total customer master';
       document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
       renderVisitCoverageBreakdown(coverage);
@@ -749,7 +749,7 @@
         if (filters.unit !== 'ALL' && String(m.unit || '') !== filters.unit) return false;
         if (filters.acknowledgement !== 'ALL' && String(m.acknowledgement || '') !== filters.acknowledgement) return false;
         if (filters.customerStatus !== 'ALL' && String(m.customerStatus || '') !== filters.customerStatus) return false;
-        if (filters.visitStatus !== 'ALL' && String(m.visitStatus || (m.isVisitedInFilter === false ? 'Belum dikunjungi' : '')) !== filters.visitStatus) return false;
+        if (filters.visitStatus !== 'ALL' && (m.isVisitedInFilter ? 'Sudah dikunjungi' : 'Belum dikunjungi') !== filters.visitStatus) return false;
         if (!query) return true;
         return String(m.customerCode || '').toLowerCase().includes(query) || String(m.customerName || '').toLowerCase().includes(query);
       });
