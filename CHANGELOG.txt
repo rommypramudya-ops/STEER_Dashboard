@@ -3,6 +3,7 @@
 - Customer profile lookup now falls back to customer-master-only data only when visit history is genuinely absent. Drive, cache and permission errors are propagated instead of being silently hidden.
 - Serialized lazy visit-summary index/manifest writes with the shared script lock to prevent concurrent sync jobs from overwriting manifest updates.
 - Geocoder now shares the dashboard script lock, writes adjacent latitude/longitude cells in one range operation, and avoids a redundant second full-sheet scan per batch.
+- Spreadsheet menu handlers now acquire UI context before any mutation; scheduled geocoder/snapshot entry points verify their installed trigger IDs before executing.
 - Added regression checks for private helper exposure, duplicate backend function names, manifest locking, and geocoder concurrency/I/O behavior.
 - Corrected repository documentation: the GitHub repository is public, source push is manual and does not deploy a new Web App version, and cache normalization version is 7.
 
