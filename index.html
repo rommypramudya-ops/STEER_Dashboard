@@ -1056,6 +1056,208 @@
       .coverage-unit-row { grid-template-columns: 82px minmax(0,1fr); padding: 10px 8px; }
     }
 
+  
+    /* V5: data alignment and richer visual language. Map marker palette remains unchanged. */
+    :root {
+      --surface-ice: #F0F7FC;
+      --surface-mint: #EFF8F2;
+      --surface-amber: #FFF6E9;
+      --ink-strong: #10213D;
+    }
+    .visit-summary-grid > .summary-panel {
+      border: 1px solid #DCE7F0;
+      box-shadow: 0 8px 24px rgba(25,55,88,.075), inset 0 1px 0 rgba(255,255,255,.95);
+      background:
+        radial-gradient(ellipse at 100% 0%,rgba(41,171,224,.075),transparent 42%),
+        linear-gradient(155deg,#FFFFFF 0%,#FBFDFF 62%,#F5F9FC 100%);
+      transition: box-shadow .22s ease, transform .22s ease, border-color .22s ease;
+    }
+    .visit-summary-grid > .summary-panel:hover {
+      border-color: #C7DCEB;
+      box-shadow: 0 13px 30px rgba(25,55,88,.105), inset 0 1px 0 rgba(255,255,255,.98);
+    }
+    #visitSummaryPanel {
+      background:
+        radial-gradient(ellipse at 100% 0%,rgba(166,206,58,.105),transparent 40%),
+        linear-gradient(155deg,#FFFFFF 0%,#FCFEFB 65%,#F5FAF4 100%);
+    }
+    #visitCoveragePanel::before { height: 4px; background: linear-gradient(90deg,#29ABE0 0%,#56C2D9 48%,#A6CE3A 100%); }
+    #visitSummaryPanel::before { height: 4px; background: linear-gradient(90deg,#058743 0%,#A6CE3A 55%,#FBAA1B 100%); }
+    .coverage-overview {
+      border-color: #D7E8F3;
+      background:
+        radial-gradient(circle at 12% 15%,rgba(41,171,224,.13),transparent 42%),
+        linear-gradient(135deg,#F1F9FE 0%,#F7FBFD 55%,#F0F8F2 100%);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 5px 14px rgba(33,99,139,.055);
+    }
+    .coverage-donut-value { stroke: url(#coverageDonutGradient); }
+    .coverage-donut::after {
+      content: '';
+      position: absolute;
+      inset: 12px;
+      border-radius: 50%;
+      box-shadow: 0 4px 16px rgba(5,135,67,.08);
+      pointer-events: none;
+    }
+    .coverage-donut-center strong {
+      background: linear-gradient(120deg,#087DAD 0%,#058743 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: none;
+    }
+    .coverage-total-count { color: #087EAC; font-size: 21px; }
+    .coverage-stat-line {
+      display: grid;
+      grid-template-columns: 8px minmax(0,1fr) minmax(42px,auto);
+      align-items: center;
+      column-gap: 7px;
+      padding: 5px 7px;
+      margin-top: 4px;
+      border-radius: 7px;
+      background: rgba(255,255,255,.72);
+      white-space: normal;
+    }
+    .coverage-stat-line strong { text-align: right; min-width: 42px; }
+    .coverage-unit-row {
+      grid-template-columns: minmax(92px,.72fr) minmax(0,1.28fr);
+      border-color: #E0EAF1;
+      background: linear-gradient(110deg,#FFFFFF 0%,#F9FCFE 100%);
+      box-shadow: 0 3px 10px rgba(20,55,85,.035);
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .coverage-unit-row:hover {
+      transform: translateY(-2px);
+      border-color: #C9DFEC;
+      box-shadow: 0 7px 16px rgba(20,75,110,.08);
+    }
+    .coverage-unit-ident { align-self: stretch; justify-content: center; padding-left: 8px; border-left: 3px solid #29ABE0; }
+    .coverage-unit-row.green .coverage-unit-ident { border-left-color: #A6CE3A; }
+    .coverage-unit-ident strong { font-size: 13px; letter-spacing: .2px; }
+    .coverage-unit-progress-meta {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) 55px;
+      align-items: center;
+      column-gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .coverage-unit-progress-meta span { white-space: nowrap; }
+    .coverage-unit-progress-meta strong { text-align: right; font-size: 13px; color: #0783AE; }
+    .coverage-unit-row.green .coverage-unit-progress-meta strong { color: #168348; }
+    .coverage-unit-row .coverage-track { height: 8px; margin-top: 8px; background: #E7EEF3; box-shadow: inset 0 1px 2px rgba(20,45,70,.07); }
+    .coverage-unit-row .coverage-fill { box-shadow: 0 1px 5px rgba(5,135,67,.2); }
+    .coverage-unit-foot { text-align: right; font-variant-numeric: tabular-nums; }
+    #visitSummaryPanel .summary-table-wrap {
+      border: 1px solid #DFE9E5;
+      border-radius: 12px;
+      background: rgba(255,255,255,.9);
+      box-shadow: 0 4px 14px rgba(28,80,50,.045);
+      overflow: auto;
+    }
+    #visitSummaryPanel table.visit-result-matrix {
+      width: 100%;
+      min-width: 490px;
+      table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    #visitSummaryPanel .visit-result-matrix .col-unit { width: 76px; }
+    #visitSummaryPanel .visit-result-matrix .col-status { width: 112px; }
+    #visitSummaryPanel .visit-result-matrix .col-category { width: auto; }
+    #visitSummaryPanel .visit-result-matrix .col-total { width: 66px; }
+    #visitSummaryPanel .visit-result-matrix th,
+    #visitSummaryPanel .visit-result-matrix td {
+      box-sizing: border-box;
+      vertical-align: middle;
+      padding: 9px 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    #visitSummaryPanel .visit-result-matrix th:first-child,
+    #visitSummaryPanel .visit-result-matrix td:first-child,
+    #visitSummaryPanel .visit-result-matrix th:nth-child(2),
+    #visitSummaryPanel .visit-result-matrix td:nth-child(2) { text-align: left; }
+    #visitSummaryPanel .visit-result-matrix th.num,
+    #visitSummaryPanel .visit-result-matrix td.num { text-align: right; }
+    #visitSummaryPanel .visit-result-matrix thead th {
+      height: 42px;
+      color: #61748A;
+      background: linear-gradient(180deg,#F2F7FA,#EAF2F6);
+      border-bottom: 1px solid #D9E5EC;
+      line-height: 1.25;
+      white-space: normal;
+    }
+    #visitSummaryPanel .visit-result-matrix tbody tr:not(.table-total):nth-child(4n+1) td { background: #F8FBFD; }
+    #visitSummaryPanel .visit-result-matrix tbody tr:not(.table-total):hover td { background: #EFF7FB; }
+    #visitSummaryPanel .visit-result-matrix td.unit-label {
+      text-align: center;
+      vertical-align: middle;
+      background: linear-gradient(180deg,#EAF5FB,#F1F8FC) !important;
+      border-right: 1px solid #E0EAF0;
+    }
+    .unit-name-chip {
+      display: inline-flex;
+      min-width: 48px;
+      justify-content: center;
+      padding: 6px 7px;
+      border-radius: 7px;
+      color: #126D98;
+      background: #DCEFF8;
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: .25px;
+    }
+    .status-name-cell { text-align: left !important; }
+    .status-name-text {
+      display: inline-block;
+      max-width: 100%;
+      padding: 5px 7px;
+      border-radius: 6px;
+      color: var(--status-tone);
+      background: color-mix(in srgb,var(--status-tone) 9%,white);
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.25;
+      white-space: normal;
+    }
+    #visitSummaryPanel .visit-result-matrix td.category-value { text-align: right; }
+    #visitSummaryPanel .visit-result-matrix .summary-count-btn {
+      min-width: 31px;
+      padding: 5px 7px;
+      margin: 0;
+      border-radius: 7px;
+      color: #137CA6;
+      background: #EAF5FB;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 850;
+    }
+    #visitSummaryPanel .visit-result-matrix .category-value-1 .summary-count-btn { color: #A56B0C; background: #FFF4DF; }
+    #visitSummaryPanel .visit-result-matrix .category-value-2 .summary-count-btn { color: #A33D3D; background: #FCEEEE; }
+    #visitSummaryPanel .visit-result-matrix .summary-count-btn:hover { filter: saturate(1.2); transform: translateY(-1px); box-shadow: 0 3px 8px rgba(20,55,85,.1); }
+    #visitSummaryPanel .visit-result-matrix td.row-total-value { color: #102D49; font-weight: 900; text-align: right; background: #F0F6FA; }
+    #visitSummaryPanel .visit-result-matrix tr.table-total td {
+      padding-top: 11px;
+      padding-bottom: 11px;
+      color: #103D2C;
+      background: linear-gradient(90deg,#E7F5EC,#F0F8E8);
+      border-top: 2px solid #B8D9C1;
+      font-weight: 900;
+    }
+    #visitSummaryPanel .visit-result-matrix tr.table-total .summary-count-btn {
+      color: #08743D;
+      background: #D8EFDF;
+    }
+    #visitSummaryPanel .visit-result-matrix .grand-total-value {
+      color: #FFFFFF !important;
+      background: linear-gradient(135deg,#087D4A,#42A65F) !important;
+      border-radius: 0 0 7px 0;
+      text-align: center !important;
+    }
+    @media (max-width: 760px) {
+      #visitSummaryPanel .visit-result-matrix { min-width: 490px; }
+      .coverage-stat-line { grid-template-columns: 8px minmax(0,1fr) minmax(38px,auto); }
+    }
+
   </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
@@ -1860,7 +2062,7 @@
         document.getElementById('visitMatrixSummary').innerHTML = '<div class="section-note" style="padding:12px 4px">Tidak ada data pada filter ini.</div>';
         return;
       }
-      let html = '<table><thead><tr><th>Unit Usaha</th><th>Status Pelanggan</th>';
+      let html = '<table class="visit-result-matrix"><colgroup><col class="col-unit"><col class="col-status">' + categories.map(function () { return '<col class="col-category">'; }).join('') + '<col class="col-total"></colgroup><thead><tr><th>Unit Usaha</th><th>Status Pelanggan</th>';
       categories.forEach(function (category, index) {
         const key = String(category).toLowerCase().replace(/[\s_-]+/g, '');
         const color = acknowledgementCategoryColor(key, index);
@@ -1874,18 +2076,18 @@
         const statuses = unit.statuses || [];
         statuses.forEach(function (status, index) {
           html += '<tr>';
-          if (index === 0) html += '<td class="unit-label" rowspan="' + statuses.length + '">' + escapeHtml(unit.unit) + '</td>';
+          if (index === 0) html += '<td class="unit-label" rowspan="' + statuses.length + '"><span class="unit-name-chip">' + escapeHtml(unit.unit) + '</span></td>';
           const statusKey = String(status.status).toLowerCase().replace(/[\s_-]+/g, '');
           const statusColor = customerStatusColor(statusKey, 0);
-          html += '<td style="font-weight:700;color:' + statusColor + '">' + escapeHtml(status.status) + '</td>';
+          html += '<td class="status-name-cell"><span class="status-name-text" style="--status-tone:' + statusColor + '">' + escapeHtml(status.status) + '</span></td>';
           categories.forEach(function (category) {
             const count = Number((status.categories || {})[category] || 0);
             grand[category] += count;
             const isClickable = count > 0;
             const button = '<button type="button" class="summary-count-btn" data-summary-cell="1" data-unit="' + escapeAttr(unit.unit) + '" data-status="' + escapeAttr(status.status) + '" data-acknowledgement="' + escapeAttr(category) + '"' + (isClickable ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
-            html += '<td class="num">' + button + '</td>';
+            html += '<td class="num category-value category-value-' + index + '">' + button + '</td>';
           });
-          html += '<td class="num">' + formatNumber(status.total || 0) + '</td></tr>';
+          html += '<td class="num row-total-value">' + formatNumber(status.total || 0) + '</td></tr>';
         });
         grandTotal += Number(unit.total || 0);
       });
@@ -1893,9 +2095,9 @@
       categories.forEach(function (category) {
         const count = grand[category] || 0;
         const button = '<button type="button" class="summary-count-btn" data-summary-cell="1" data-unit="" data-status="" data-acknowledgement="' + escapeAttr(category) + '"' + (count > 0 ? '' : ' disabled') + ' aria-label="Lihat ' + formatNumber(count) + ' kunjungan: ' + escapeAttr(category) + '">' + formatNumber(count) + '</button>';
-        html += '<td class="num">' + button + '</td>';
+        html += '<td class="num category-value category-value-' + categories.indexOf(category) + '">' + button + '</td>';
       });
-      html += '<td class="num">' + formatNumber(grandTotal) + '</td></tr></tbody></table>';
+      html += '<td class="num row-total-value grand-total-value">' + formatNumber(grandTotal) + '</td></tr></tbody></table>';
       document.getElementById('visitMatrixSummary').innerHTML = html;
     }
 
