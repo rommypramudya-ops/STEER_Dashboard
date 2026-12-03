@@ -752,6 +752,7 @@ function getCustomerCoverageSummary_(manifest) {
     'Bad Debt': { visited: 0, total: 0 },
     'Other': { visited: 0, total: 0 }
   };
+  const unitBreakdown = {};
   const countedMaster = {};
   entries.forEach(function (entry) {
     const codeKey = normalizeValue_(entry.customerCode);
@@ -766,12 +767,29 @@ function getCustomerCoverageSummary_(manifest) {
       visit && visit.customerStatus ? visit.customerStatus : (entry.status || 'Active')
     );
     const statusKey = status === 'Active' ? 'Active' : (status === 'Bad Debt' ? 'Bad Debt' : 'Other');
+    const unitName = displayUnitName_(entry.unit);
+    if (!unitBreakdown[unitName]) {
+      unitBreakdown[unitName] = {
+        unit: unitName,
+        visited: 0,
+        total: 0,
+        statusBreakdown: {
+          'Active': { visited: 0, total: 0 },
+          'Bad Debt': { visited: 0, total: 0 },
+          'Other': { visited: 0, total: 0 }
+        }
+      };
+    }
     breakdown[statusKey].total++;
+    unitBreakdown[unitName].total++;
+    unitBreakdown[unitName].statusBreakdown[statusKey].total++;
 
     if (visit) {
       const visitedKey = codeKey + '\u001f' + (unitKey || normalizeValue_(displayUnitName_(entry.unit)));
       visited[visitedKey] = true;
       breakdown[statusKey].visited++;
+      unitBreakdown[unitName].visited++;
+      unitBreakdown[unitName].statusBreakdown[statusKey].visited++;
     }
   });
 
@@ -799,6 +817,16 @@ function getCustomerCoverageSummary_(manifest) {
     item.remaining = Math.max(0, item.total - item.visited);
     item.coveragePercent = item.total ? Math.round((item.visited / item.total) * 10000) / 100 : 0;
   });
+  Object.keys(unitBreakdown).forEach(function (unitName) {
+    const unit = unitBreakdown[unitName];
+    unit.remaining = Math.max(0, unit.total - unit.visited);
+    unit.coveragePercent = unit.total ? Math.round((unit.visited / unit.total) * 10000) / 100 : 0;
+    ['Active', 'Bad Debt', 'Other'].forEach(function (key) {
+      const item = unit.statusBreakdown[key];
+      item.remaining = Math.max(0, item.total - item.visited);
+      item.coveragePercent = item.total ? Math.round((item.visited / item.total) * 10000) / 100 : 0;
+    });
+  });
 
   const summary = {
     totalVisits: Number(manifest.totalRecords || 0),
@@ -809,7 +837,8 @@ function getCustomerCoverageSummary_(manifest) {
     remainingCustomers: Math.max(0, totalCustomers - visitedCustomers),
     unmatchedVisitedCustomers: Object.keys(unmatchedVisited).length,
     coveragePercent: totalBreakdown.coveragePercent,
-    statusBreakdown: breakdown
+    statusBreakdown: breakdown,
+    unitBreakdown: unitBreakdown
   };
   try { cache.put(cacheKey, JSON.stringify(summary), 900); } catch (ignore) {}
   return summary;
