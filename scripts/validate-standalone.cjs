@@ -80,7 +80,7 @@ async function main() {
     assert.equal(monthMap.period.visitedCustomers, monthUnique, 'monthly map period must count unique visited customers');
     assert.equal(monthMap.totalVisits, 500, 'headline total visits must remain all-time when map month changes');
     assert.equal(monthMap.coverage.visitedCustomers, 350, 'headline customer coverage must remain all-time when map month changes');
-    monthVisitTotal += monthMap.totalVisits;
+    monthVisitTotal += monthMap.period.totalVisits;
     const trend = await api.getMonthlyVisitTrendSegmentData({ month: month, unit: 'ALL' });
     const chartTotal = trend.status.datasets.reduce((sum, series) => sum + series.data.reduce((a, b) => a + b, 0), 0);
     assert.equal(chartTotal, monthVisits.length, 'monthly trend must respect month filter');
