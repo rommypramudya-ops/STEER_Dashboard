@@ -50,6 +50,7 @@ function onInstall(e) {
 
 /** Enable one daily master-coordinate snapshot refresh shortly after 06:00 Jakarta time. */
 function CV_enableDailyMapRefresh() {
+  const ui = SpreadsheetApp.getUi();
   CV_disableDailyMapRefresh_();
   ScriptApp.newTrigger('CV_refreshCustomerMapSnapshot')
     .timeBased()
@@ -58,13 +59,14 @@ function CV_enableDailyMapRefresh() {
     .everyDays(1)
     .inTimezone(CV_CONFIG.TIME_ZONE)
     .create();
-  SpreadsheetApp.getUi().alert('Refresh map harian aktif. Snapshot customer master akan diperiksa setiap hari sekitar pukul 06:10 WIB.');
+  ui.alert('Refresh map harian aktif. Snapshot customer master akan diperiksa setiap hari sekitar pukul 06:10 WIB.');
 }
 
 /** User-facing stop action. */
 function CV_disableDailyMapRefresh() {
+  const ui = SpreadsheetApp.getUi();
   CV_disableDailyMapRefresh_();
-  SpreadsheetApp.getUi().alert('Refresh map harian dihentikan.');
+  ui.alert('Refresh map harian dihentikan.');
 }
 
 function CV_disableDailyMapRefresh_() {
@@ -77,8 +79,9 @@ function CV_disableDailyMapRefresh_() {
 
 /** Menu wrapper for an immediate refresh. */
 function CV_refreshCustomerMapSnapshotFromMenu() {
-  const result = CV_refreshCustomerMapSnapshot();
-  SpreadsheetApp.getUi().alert(
+  const ui = SpreadsheetApp.getUi();
+  const result = CV_refreshCustomerMapSnapshot_();
+  ui.alert(
     'MAP SNAPSHOT SELESAI\n\n' +
     'Customer master: ' + result.totalCustomers + '\n' +
     'GPS valid: ' + result.customersWithGps + '\n' +
@@ -92,7 +95,19 @@ function CV_refreshCustomerMapSnapshotFromMenu() {
  * rescanning/rebuilding historical visit JSON and leaves the next manual source
  * sync to refresh historical profile enrichment if the directory signature changed.
  */
-function CV_refreshCustomerMapSnapshot() {
+function CV_refreshCustomerMapSnapshot(e) {
+  const triggerUid = e && String(e.triggerUid || '');
+  const isInstalledTrigger = triggerUid && ScriptApp.getProjectTriggers().some(function (trigger) {
+    return trigger.getHandlerFunction() === 'CV_refreshCustomerMapSnapshot' &&
+      String(trigger.getUniqueId()) === triggerUid;
+  });
+  if (!isInstalledTrigger) {
+    throw new Error('Snapshot hanya dapat dijalankan oleh trigger terjadwal atau menu spreadsheet.');
+  }
+  return CV_refreshCustomerMapSnapshot_();
+}
+
+function CV_refreshCustomerMapSnapshot_() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Snapshot map belum diperbarui.');
   try {
