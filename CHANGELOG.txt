@@ -6,6 +6,7 @@
 - Spreadsheet menu handlers now acquire UI context before any mutation; scheduled geocoder/snapshot entry points verify their installed trigger IDs before executing.
 - Added regression checks for private helper exposure, duplicate backend function names, manifest locking, and geocoder concurrency/I/O behavior.
 - Corrected repository documentation: the GitHub repository is public, source push is manual and does not deploy a new Web App version, and cache normalization version is 7.
+- Updated GitHub Actions to verified Node 24-compatible immutable commit pins; disabled checkout credential persistence and pinned clasp to 3.4.1.
 
 CUSTOMER VISIT DASHBOARD – CHANGELOG
 ====================================
