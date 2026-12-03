@@ -402,7 +402,11 @@ function getCustomerProfileByMarker(customerLookupKey, unit) {
       return profile;
     }
   } catch (error) {
-    // Fall through to customer-master lookup for unvisited customers.
+    // Only a genuinely unvisited customer should fall back to the master profile.
+    // Drive/cache/permission failures must remain visible instead of silently
+    // returning an incomplete profile without visit history.
+    const message = String(error && error.message ? error.message : error);
+    if (message.indexOf('Data pelanggan tidak ditemukan:') !== 0) throw error;
   }
 
   const manifest = requireCacheManifest_();
