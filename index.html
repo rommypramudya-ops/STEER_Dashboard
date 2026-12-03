@@ -1716,6 +1716,222 @@
       *,*::before,*::after {scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important;}
     }
 
+
+    /* STEER Glass v5 — targeted treatment for the trend cards and result matrix.
+       Keep Leaflet marker/pointer colour rules completely untouched. */
+    body {
+      background:
+        radial-gradient(ellipse 58% 42% at 0% 0%,rgba(41,171,224,.29),transparent 72%),
+        radial-gradient(ellipse 48% 40% at 100% 4%,rgba(166,206,58,.24),transparent 72%),
+        radial-gradient(ellipse 55% 42% at 82% 100%,rgba(5,135,67,.16),transparent 72%),
+        radial-gradient(ellipse 42% 35% at 42% 58%,rgba(41,171,224,.075),transparent 76%),
+        linear-gradient(128deg,#E4F0F8 0%,#F4F7FA 43%,#EAF4EC 100%);
+      background-attachment:fixed;
+    }
+    .app { isolation:isolate; }
+    .topbar {
+      background:
+        radial-gradient(ellipse at 8% 0%,rgba(41,171,224,.2),transparent 42%),
+        radial-gradient(ellipse at 96% 0%,rgba(166,206,58,.2),transparent 36%),
+        linear-gradient(112deg,rgba(255,255,255,.76),rgba(226,241,249,.58) 54%,rgba(228,243,231,.62));
+      border:1px solid rgba(255,255,255,.76);
+      backdrop-filter:blur(22px) saturate(145%);
+      -webkit-backdrop-filter:blur(22px) saturate(145%);
+    }
+
+    /* Trend section: override the old opaque #chartPanel card declarations. */
+    #chartPanel .dual-chart-card {
+      position:relative;
+      overflow:hidden;
+      min-height:304px;
+      padding:14px 15px 12px;
+      border:1px solid rgba(255,255,255,.72);
+      border-radius:16px;
+      background:
+        radial-gradient(ellipse at 0% 0%,rgba(41,171,224,.17),transparent 48%),
+        radial-gradient(ellipse at 100% 100%,rgba(5,135,67,.105),transparent 48%),
+        linear-gradient(135deg,rgba(255,255,255,.62),rgba(238,247,251,.34) 54%,rgba(235,246,236,.38));
+      box-shadow:0 14px 34px rgba(10,35,60,.075),inset 0 1px 0 rgba(255,255,255,.82);
+      backdrop-filter:blur(22px) saturate(150%);
+      -webkit-backdrop-filter:blur(22px) saturate(150%);
+      transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+    }
+    #chartPanel .dual-chart-card:hover {
+      transform:translateY(-2px);
+      border-color:rgba(41,171,224,.38);
+      box-shadow:0 18px 38px rgba(10,35,60,.105),inset 0 1px 0 rgba(255,255,255,.88);
+    }
+    #chartPanel .dual-chart-card::before {
+      height:3px;
+      margin:-14px -15px 12px;
+      background:linear-gradient(90deg,#29ABE0 0%,#058743 48%,#A6CE3A 82%,rgba(251,170,27,.3) 100%);
+      opacity:.9;
+    }
+    #chartPanel .dual-chart-title {
+      position:relative;
+      color:#17324B;
+      font-size:12px;
+      font-weight:850;
+      letter-spacing:.05px;
+    }
+    #chartPanel .chart-wrap {
+      border-radius:11px;
+      background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+    }
+
+    /* Result summary: outer glass shell and translucent inner table surface. */
+    #visitSummaryPanel {
+      position:relative;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.72);
+      background:
+        radial-gradient(ellipse at 100% 0%,rgba(5,135,67,.105),transparent 44%),
+        radial-gradient(ellipse at 0% 100%,rgba(41,171,224,.11),transparent 46%),
+        linear-gradient(135deg,rgba(255,255,255,.68),rgba(239,247,251,.42) 58%,rgba(235,246,237,.42));
+      box-shadow:0 13px 32px rgba(10,35,60,.07),inset 0 1px 0 rgba(255,255,255,.82);
+      backdrop-filter:blur(20px) saturate(145%);
+      -webkit-backdrop-filter:blur(20px) saturate(145%);
+    }
+    #visitSummaryPanel::before {
+      left:14px;right:14px;height:3px;
+      background:linear-gradient(90deg,#058743 0%,#29ABE0 48%,#A6CE3A 82%,transparent 100%);
+    }
+    #visitSummaryPanel .summary-table-wrap {
+      overflow:auto;
+      border:1px solid rgba(255,255,255,.54);
+      background:rgba(255,255,255,.28);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.48);
+      backdrop-filter:blur(14px) saturate(130%);
+      -webkit-backdrop-filter:blur(14px) saturate(130%);
+    }
+    #visitSummaryPanel .visit-result-matrix thead th {
+      background:linear-gradient(105deg,rgba(41,171,224,.12),rgba(5,135,67,.075));
+      color:#53677B;
+      border-color:rgba(146,174,194,.28);
+    }
+    #visitSummaryPanel .visit-result-matrix tbody td {
+      background:rgba(255,255,255,.12);
+      border-color:rgba(146,174,194,.2);
+      color:#40546A;
+    }
+    #visitSummaryPanel .visit-result-matrix tbody tr:nth-child(even):not(.table-total) td {
+      background:rgba(41,171,224,.035);
+    }
+    #visitSummaryPanel .visit-result-matrix tbody tr:hover:not(.table-total) td {
+      background:rgba(41,171,224,.09);
+    }
+    #visitSummaryPanel .visit-result-matrix td.unit-label {
+      background:rgba(41,171,224,.075);
+    }
+    #visitSummaryPanel .visit-result-matrix tr.table-total td {
+      background:linear-gradient(100deg,rgba(5,135,67,.105),rgba(166,206,58,.09));
+      border-color:rgba(5,135,67,.15);
+    }
+
+    /* Dark mode uses deep translucent navy glass, not opaque white panels. */
+    :root[data-theme="dark"] body {
+      background:
+        radial-gradient(ellipse 58% 42% at 0% 0%,rgba(41,171,224,.22),transparent 72%),
+        radial-gradient(ellipse 48% 40% at 100% 4%,rgba(166,206,58,.13),transparent 72%),
+        radial-gradient(ellipse 55% 42% at 82% 100%,rgba(5,135,67,.2),transparent 72%),
+        radial-gradient(ellipse 42% 35% at 42% 58%,rgba(41,171,224,.065),transparent 76%),
+        linear-gradient(128deg,#071827 0%,#101D30 48%,#0B241D 100%);
+      background-attachment:fixed;
+    }
+    :root[data-theme="dark"] .topbar {
+      background:
+        radial-gradient(ellipse at 8% 0%,rgba(41,171,224,.19),transparent 42%),
+        radial-gradient(ellipse at 96% 0%,rgba(166,206,58,.13),transparent 36%),
+        linear-gradient(112deg,rgba(15,38,58,.84),rgba(15,44,59,.72) 54%,rgba(13,44,34,.76));
+      border-color:rgba(134,180,207,.2);
+    }
+    :root[data-theme="dark"] #chartPanel .dual-chart-card {
+      border-color:rgba(147,184,207,.2);
+      background:
+        radial-gradient(ellipse at 0% 0%,rgba(41,171,224,.19),transparent 50%),
+        radial-gradient(ellipse at 100% 100%,rgba(5,135,67,.15),transparent 48%),
+        linear-gradient(135deg,rgba(24,49,70,.78),rgba(15,37,54,.64) 58%,rgba(14,43,38,.62));
+      box-shadow:0 16px 36px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.075);
+      backdrop-filter:blur(22px) saturate(145%);
+      -webkit-backdrop-filter:blur(22px) saturate(145%);
+    }
+    :root[data-theme="dark"] #chartPanel .dual-chart-card:hover {
+      border-color:rgba(41,171,224,.42);
+      box-shadow:0 18px 40px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.09);
+    }
+    :root[data-theme="dark"] #chartPanel .dual-chart-card::before {
+      background:linear-gradient(90deg,#29ABE0 0%,#058743 48%,#A6CE3A 82%,rgba(251,170,27,.48) 100%);
+    }
+    :root[data-theme="dark"] #chartPanel .dual-chart-title {color:#E3F0FB;}
+    :root[data-theme="dark"] #chartPanel .chart-wrap {
+      background:linear-gradient(135deg,rgba(7,22,36,.22),rgba(255,255,255,.018));
+    }
+    :root[data-theme="dark"] #visitSummaryPanel {
+      border-color:rgba(147,184,207,.2);
+      background:
+        radial-gradient(ellipse at 100% 0%,rgba(5,135,67,.16),transparent 46%),
+        radial-gradient(ellipse at 0% 100%,rgba(41,171,224,.16),transparent 48%),
+        linear-gradient(135deg,rgba(23,47,68,.8),rgba(14,35,53,.72) 58%,rgba(13,42,36,.68));
+      box-shadow:0 15px 36px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.07);
+      backdrop-filter:blur(22px) saturate(145%);
+      -webkit-backdrop-filter:blur(22px) saturate(145%);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .summary-table-wrap {
+      border-color:rgba(147,184,207,.17);
+      background:rgba(7,23,37,.3);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
+      backdrop-filter:blur(16px) saturate(130%);
+      -webkit-backdrop-filter:blur(16px) saturate(130%);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix thead th {
+      color:#BBD0E2;
+      background:linear-gradient(105deg,rgba(41,171,224,.18),rgba(5,135,67,.14));
+      border-color:rgba(147,184,207,.16);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tbody td {
+      color:#D3E1ED;
+      background:rgba(255,255,255,.018);
+      border-color:rgba(147,184,207,.12);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tbody tr:nth-child(even):not(.table-total) td {
+      background:rgba(41,171,224,.045);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tbody tr:hover:not(.table-total) td {
+      background:rgba(41,171,224,.12);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix td.unit-label {
+      color:#A9DFFF;
+      background:rgba(41,171,224,.13);
+      border-color:rgba(147,184,207,.14);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix td.row-total-value {
+      color:#E3F0FB;
+      background:rgba(41,171,224,.095);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix tr.table-total td {
+      color:#E1F5E9;
+      background:linear-gradient(100deg,rgba(5,135,67,.25),rgba(166,206,58,.12));
+      border-color:rgba(95,190,134,.22);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn {
+      color:#83D9FA;
+      background:rgba(41,171,224,.13);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .summary-count-btn:hover {
+      color:#E7F7FF;background:rgba(41,171,224,.25);
+    }
+    :root[data-theme="dark"] #visitSummaryPanel .visit-result-matrix .status-name-text {
+      color:#E0EAF4;
+    }
+    @media (max-width:760px) {
+      #chartPanel .dual-chart-card {min-height:270px;padding:12px 12px 10px;}
+      #chartPanel .dual-chart-card::before {margin:-12px -12px 10px;}
+      #chartPanel .chart-wrap {height:235px;}
+    }
+    @media (prefers-reduced-motion:reduce) {
+      #chartPanel .dual-chart-card {transition:none;}
+    }
+
 </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
