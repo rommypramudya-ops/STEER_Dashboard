@@ -707,7 +707,7 @@ function getCustomerCoverageSummary_(manifest) {
     const value = b < 0 ? b + 256 : b;
     return ('0' + value.toString(16)).slice(-2);
   }).join('');
-  const cacheKey = 'cv_coverage_v1_' + digest.substring(0, 40);
+  const cacheKey = 'cv_coverage_v2_' + digest.substring(0, 40);
   const cached = cache.get(cacheKey);
   if (cached) {
     try { return JSON.parse(cached); } catch (ignore) {}
@@ -717,9 +717,10 @@ function getCustomerCoverageSummary_(manifest) {
   const payloads = manifest.allTimeMapSnapshot && manifest.allTimeMapSnapshot.fileId
     ? [readAllTimeMapSnapshot_(manifest)]
     : readFunctionPayloads_(manifest, monthKeys, 'map');
+  const mergedCustomers = mergeMapShardPayloads_(payloads).customers || [];
   const directorySnapshot = readCustomerDirectorySnapshot_(manifest);
-  const directoryByCodeAndUnit = {};
   const entries = directorySnapshot.entries || [];
+  const directoryByCodeAndUnit = {};
   const byCode = {};
   entries.forEach(function (entry) {
     const codeKey = normalizeValue_(entry.customerCode);
@@ -732,29 +733,73 @@ function getCustomerCoverageSummary_(manifest) {
   Object.keys(byCode).forEach(function (codeKey) {
     if (byCode[codeKey].length === 1) directoryByCodeAndUnit[codeKey + '\u001f'] = byCode[codeKey][0];
   });
+
+  const visitByCustomer = {};
+  const visitByCode = {};
+  mergedCustomers.forEach(function (customer) {
+    const codeKey = normalizeValue_(customer.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(customer.unit));
+    if (!codeKey) return;
+    visitByCustomer[codeKey + '\u001f' + unitKey] = customer;
+    if (!visitByCode[codeKey]) visitByCode[codeKey] = [];
+    visitByCode[codeKey].push(customer);
+  });
+
   const visited = {};
   const unmatchedVisited = {};
+  const breakdown = {
+    'Active': { visited: 0, total: 0 },
+    'Bad Debt': { visited: 0, total: 0 },
+    'Other': { visited: 0, total: 0 }
+  };
+  const countedMaster = {};
+  entries.forEach(function (entry) {
+    const codeKey = normalizeValue_(entry.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(entry.unit));
+    const masterKey = codeKey + '\u001f' + unitKey;
+    if (!codeKey || countedMaster[masterKey]) return;
+    countedMaster[masterKey] = true;
 
-  payloads.forEach(function (payload) {
-    (payload && payload.customers ? payload.customers : []).forEach(function (customer) {
-      const code = cleanText_(customer.customerCode);
-      if (!code) return;
-      const codeKey = normalizeValue_(code);
-      const unitKey = normalizeValue_(displayUnitName_(customer.unit));
-      const exactKey = codeKey + '\u001f' + unitKey;
-      const fallbackKey = codeKey + '\u001f';
-      const directoryEntry = directoryByCodeAndUnit[exactKey] || directoryByCodeAndUnit[fallbackKey];
-      if (!directoryEntry) {
-        unmatchedVisited[exactKey] = true;
-        return;
-      }
-      const key = codeKey + '\u001f' + (unitKey || normalizeValue_(displayUnitName_(directoryEntry.unit)));
-      visited[key] = true;
-    });
+    const visit = visitByCustomer[masterKey] ||
+      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) ? visitByCode[codeKey][0] : null);
+    const status = canonicalCustomerStatusLabel_(
+      visit && visit.customerStatus ? visit.customerStatus : (entry.status || 'Active')
+    );
+    const statusKey = status === 'Active' ? 'Active' : (status === 'Bad Debt' ? 'Bad Debt' : 'Other');
+    breakdown[statusKey].total++;
+
+    if (visit) {
+      const visitedKey = codeKey + '\u001f' + (unitKey || normalizeValue_(displayUnitName_(entry.unit)));
+      visited[visitedKey] = true;
+      breakdown[statusKey].visited++;
+    }
+  });
+
+  // Preserve unmatched visit counts for diagnostics, but exclude them from
+  // customer-master coverage because they cannot be reconciled to a master row.
+  mergedCustomers.forEach(function (customer) {
+    const codeKey = normalizeValue_(customer.customerCode);
+    const unitKey = normalizeValue_(displayUnitName_(customer.unit));
+    const exactKey = codeKey + '\u001f' + unitKey;
+    const fallbackKey = codeKey + '\u001f';
+    if (codeKey && !directoryByCodeAndUnit[exactKey] && !directoryByCodeAndUnit[fallbackKey]) {
+      unmatchedVisited[exactKey] = true;
+    }
   });
 
   const visitedCustomers = Object.keys(visited).length;
   const totalCustomers = Number(directorySnapshot.totalMasterCustomers || 0);
+  const totalBreakdown = {
+    visited: visitedCustomers,
+    total: totalCustomers,
+    coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
+  };
+  ['Active', 'Bad Debt', 'Other'].forEach(function (key) {
+    const item = breakdown[key];
+    item.remaining = Math.max(0, item.total - item.visited);
+    item.coveragePercent = item.total ? Math.round((item.visited / item.total) * 10000) / 100 : 0;
+  });
+
   const summary = {
     totalVisits: Number(manifest.totalRecords || 0),
     visitedCustomers: visitedCustomers,
@@ -763,12 +808,12 @@ function getCustomerCoverageSummary_(manifest) {
     customersWithoutGps: entries.filter(function (entry) { return !entry.coordinates; }).length,
     remainingCustomers: Math.max(0, totalCustomers - visitedCustomers),
     unmatchedVisitedCustomers: Object.keys(unmatchedVisited).length,
-    coveragePercent: totalCustomers ? Math.round((visitedCustomers / totalCustomers) * 10000) / 100 : 0
+    coveragePercent: totalBreakdown.coveragePercent,
+    statusBreakdown: breakdown
   };
   try { cache.put(cacheKey, JSON.stringify(summary), 900); } catch (ignore) {}
   return summary;
 }
-
 function getMonthlyVisitTrendSegmentData_(manifest, chartFilter) {
   const monthKeys = (!chartFilter.month || chartFilter.month === 'ALL')
     ? getRollingMonthKeys_()
@@ -1533,6 +1578,7 @@ function readCustomerDirectory_(ss) {
     unit: findColumn(['Unit', 'Unit Usaha', 'Business Unit']),
     code: findColumn(['Customer Code', 'Kode Pelanggan', 'Kode Customer']),
     name: findColumn(['Customer Name', 'Nama Pelanggan', 'Nama Customer']),
+    status: findColumn(['Status']),
     address: findColumn(['Alamat', 'Address']),
     area: findColumn(['Area']),
     province: findColumn(['Provinsi', 'Province']),
@@ -1572,6 +1618,7 @@ function readCustomerDirectory_(ss) {
       unit: unit,
       customerCode: code,
       customerName: columns.name >= 0 ? cleanText_(row[columns.name]) : '',
+      status: columns.status >= 0 ? canonicalCustomerStatusLabel_(row[columns.status]) : 'Active',
       address: columns.address >= 0 ? cleanText_(row[columns.address]) : '',
       area: columns.area >= 0 ? cleanText_(row[columns.area]) : '',
       province: columns.province >= 0 ? cleanText_(row[columns.province]) : '',
@@ -1585,7 +1632,7 @@ function readCustomerDirectory_(ss) {
     if (unitKey) byCodeAndUnit[masterKey] = entry;
     if (!byCode[codeKey]) byCode[codeKey] = [];
     byCode[codeKey].push(entry);
-    signatureRows.push([code, unit, entry.customerName, entry.address, entry.area, entry.province, rawLat, rawLng]);
+    signatureRows.push([code, unit, entry.customerName, entry.status, entry.address, entry.area, entry.province, rawLat, rawLng]);
   });
 
   // Code-only fallback is safe only when the customer code is unique in the master list.
