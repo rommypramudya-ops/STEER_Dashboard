@@ -667,6 +667,230 @@
       .kpi,.kpi::before,.kpi::after,.refresh-btn,select,input { transition: none !important; }
       .kpi:hover,.kpi.is-highlighted,.kpi:active,.refresh-btn:hover { transform: none; }
     }
+
+    /* Structural composition aligned to the approved STEER concept image.
+       Visual and HTML layout only; KPI actions, chart inputs, map layers and calculations remain bound to existing IDs. */
+    .app { max-width: 1600px; padding: 17px 20px 20px; }
+    .topbar {
+      border-radius: 16px;
+      padding: 11px 15px;
+      margin-bottom: 14px;
+      background: linear-gradient(105deg,rgba(255,255,255,.97),rgba(236,247,253,.9));
+    }
+    h1 { font-size: 21px; }
+    .subtitle { font-size: 11px; letter-spacing: .12px; }
+    .kpis {
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      min-height: 105px;
+      grid-template-columns: 56px minmax(0,1fr);
+      padding: 15px 17px;
+    }
+    .kpi::after { width: 48px; height: 48px; font-size: 24px; }
+    .kpi:nth-child(1) { --kpi-accent:#168FC8; --kpi-soft:rgba(41,171,224,.13); --kpi-glow:rgba(41,171,224,.13); }
+    .kpi:nth-child(2) { --kpi-accent:#058743; --kpi-soft:rgba(5,135,67,.13); --kpi-glow:rgba(5,135,67,.10); }
+    .kpi:nth-child(3) { --kpi-accent:#D98712; --kpi-soft:rgba(251,170,27,.17); --kpi-glow:rgba(251,170,27,.13); }
+    .kpi-value { font-size: 28px; }
+    .map-layout {
+      grid-template-columns: minmax(0,1.85fr) minmax(330px,.95fr);
+      gap: 14px;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+    .map-panel,.detail-panel { min-height: 0; }
+    .map-toolbar {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 11px;
+      padding: 0 0 12px;
+      margin-bottom: 11px;
+    }
+    .map-toolbar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+    .map-heading-group { min-width: 0; }
+    .map-tools {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 7px;
+      width: 100%;
+      overflow-x: auto;
+      padding: 1px 1px 4px;
+    }
+    .map-tools .filter-field { flex: 0 0 auto; }
+    .map-tools > .filter-field:first-child { width: 82px; }
+    .map-tools .map-dimension-filter:nth-child(2) { width: 88px; }
+    .map-tools .map-dimension-filter:nth-child(3) { width: 112px; }
+    .map-tools .map-dimension-filter:nth-child(4) { width: 142px; }
+    .map-tools .map-dimension-filter:nth-child(5) { width: 136px; }
+    .map-tools .search-wrap { flex: 1 0 190px; min-width: 190px; }
+    .map-tools select { height: 34px; font-size: 10px; }
+    .map-tools .search-wrap input { height: 34px; font-size: 10px; }
+    .map-alert-action {
+      --alert: #D58A18;
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 6px 10px 6px 7px;
+      border: 1px solid rgba(213,138,24,.22);
+      border-radius: 11px;
+      background: linear-gradient(110deg,#FFF9ED,#FFF4DF);
+      color: #765016;
+      cursor: pointer;
+      box-shadow: 0 3px 9px rgba(128,84,12,.045),inset 0 1px 0 rgba(255,255,255,.95);
+      transition: transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+    }
+    .map-alert-action:hover,.map-alert-action:focus-visible {
+      transform: translateY(-1px);
+      border-color: rgba(213,138,24,.48);
+      box-shadow: 0 7px 16px rgba(128,84,12,.10),0 0 0 3px rgba(251,170,27,.09);
+      outline: none;
+    }
+    .map-alert-icon {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: rgba(251,170,27,.18);
+      color: #B7770A;
+      font-size: 14px;
+      font-weight: 900;
+    }
+    .map-alert-copy { display: flex; flex-direction: column; gap: 2px; text-align: left; white-space: nowrap; }
+    .map-alert-copy strong { font-size: 10px; font-weight: 800; }
+    .map-alert-copy small { color: #9C7A48; font-size: 9px; }
+    .map-alert-count {
+      min-width: 28px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      background: rgba(213,138,24,.13);
+      color: #8D5D0B;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 850;
+      font-variant-numeric: tabular-nums;
+    }
+    #map { height: 455px; border-radius: 11px; }
+    .detail-panel { padding: 16px; }
+    .detail-content { min-height: 405px; max-height: 505px; }
+    .empty-state { min-height: 365px; }
+    /* One filter header, then two independent trend cards in the concept's side-by-side composition. */
+    #chartPanel {
+      display: grid;
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 14px;
+      padding: 0;
+      margin-bottom: 14px;
+      overflow: visible;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    #chartPanel::before { display: none; }
+    #chartPanel > .segment-header {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin: 0;
+      padding: 0 2px;
+      border: 0;
+    }
+    #chartPanel .segment-title-row { flex: 1 1 auto; }
+    #chartPanel .segment-controls { flex: 0 1 360px; justify-content: flex-end; }
+    #chartPanel .segment-controls .filter-field { min-width: 120px; }
+    #chartPanel .dual-chart-grid { display: contents; }
+    #chartPanel .dual-chart-card {
+      min-width: 0;
+      min-height: 320px;
+      padding: 15px 15px 12px;
+      border: 1px solid #DCE6EF;
+      border-radius: 15px;
+      background: linear-gradient(145deg,rgba(255,255,255,.98),rgba(248,251,254,.96));
+      box-shadow: 0 9px 22px rgba(10,17,40,.055),inset 0 1px 0 rgba(255,255,255,.98);
+    }
+    #chartPanel .dual-chart-card::before {
+      height: 4px;
+      margin: -15px -15px 13px;
+    }
+    #chartPanel .dual-chart-title {
+      margin-bottom: 8px;
+      text-align: left;
+      font-size: 12px;
+    }
+    #chartPanel .chart-wrap { height: 268px; }
+    .visit-summary-grid {
+      grid-template-columns: minmax(0,1.04fr) minmax(0,1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+      align-items: stretch;
+    }
+    .summary-panel { min-height: 0; }
+    #visitCoveragePanel .coverage-unit-card { padding: 13px 14px; }
+    #visitCoveragePanel .coverage-unit-metrics,
+    #visitCoveragePanel .coverage-grand-metrics { gap: 10px; }
+    #visitSummaryPanel .summary-table-wrap { border-radius: 10px; }
+    .footer { padding-top: 8px; }
+    @media (max-width: 1050px) {
+      .map-layout { grid-template-columns: minmax(0,1.45fr) minmax(290px,1fr); }
+      .visit-summary-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    }
+    @media (max-width: 820px) {
+      .map-layout { grid-template-columns: 1fr; }
+      .detail-content { max-height: none; min-height: 250px; }
+      .empty-state { min-height: 220px; }
+      #chartPanel > .segment-header { align-items: flex-start; flex-direction: column; }
+      #chartPanel .segment-controls { width: 100%; flex: 1 1 auto; }
+    }
+    @media (max-width: 760px) {
+      .app { padding: 12px; }
+      .kpis { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+      .kpi { grid-template-columns: 1fr; grid-template-rows: auto auto auto; min-height: 122px; padding: 11px; }
+      .kpi::after { grid-column: 1; grid-row: 1; width: 34px; height: 34px; margin-bottom: 5px; justify-self: start; font-size: 18px; }
+      .kpi-label,.kpi-value,.kpi-note { grid-column: 1; }
+      .kpi-label { grid-row: 2; }
+      .kpi-value { grid-row: 3; font-size: 22px; }
+      .kpi-note { display: none; }
+      .map-toolbar-top { align-items: flex-start; }
+      .map-alert-copy small { display: none; }
+      .map-alert-action { min-height: 36px; gap: 6px; padding: 4px 7px; }
+      .map-alert-icon { width: 24px; height: 24px; }
+      #chartPanel { grid-template-columns: 1fr; }
+      #chartPanel > .segment-header { grid-column: 1; }
+      #chartPanel .dual-chart-card { min-height: 0; }
+      #chartPanel .chart-wrap { height: 245px; }
+      .visit-summary-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .topbar { flex-wrap: wrap; }
+      .header-actions { width: 100%; justify-content: flex-end; }
+      .kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      .kpi:last-child { grid-column: auto; }
+      .map-toolbar-top { flex-direction: column; }
+      .map-alert-action { align-self: flex-start; }
+      .map-tools { gap: 6px; }
+      #map { height: 360px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .map-alert-action { transition: none !important; transform: none !important; }
+    }
+
   </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
@@ -701,7 +925,7 @@
     <div class="customer-modal customer-profile-modal">
       <div class="customer-modal-header">
         <div>
-          <div class="customer-modal-title" id="customerProfileModalTitle">Customer Profile &amp; Visit History</div>
+          <div class="customer-modal-title" id="customerProfileModalTitle">Profil Customer &amp; Riwayat Kunjungan</div>
           <div class="customer-modal-subtitle" id="customerProfileModalSubtitle">Memuat profil pelanggan...</div>
         </div>
         <button class="customer-modal-close" id="customerProfileModalClose" type="button" aria-label="Tutup">×</button>
@@ -716,7 +940,7 @@
         <div class="brand-mark">CV</div>
         <div>
           <h1>STEER Dashboard</h1>
-          <div class="subtitle">Customer coverage, visit activity & collection intelligence</div>
+          <div class="subtitle">Credit Intelligence Center · Customer Visit Intelligence</div>
         </div>
       </div>
       <div class="header-actions"><button class="refresh-btn" id="refreshButton" type="button">↻ Refresh</button><div class="system-status" id="connectionStatus"><span class="status-dot"></span> CONNECTING</div></div>
@@ -728,15 +952,21 @@
       <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div></div>
       <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
       <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS valid</div></div>
-      <div class="panel kpi kpi-clickable" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid"><div class="kpi-label">CUSTOMER TANPA GPS VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS tidak valid · Klik untuk detail</div></div>
     </section>
 
     <section class="map-layout">
       <div class="panel map-panel" id="mapPanel">
         <div class="map-toolbar">
-          <div>
-            <div class="section-title">Customer Visit Map</div>
-            <div class="section-note" id="mapSubtitle">Semua customer master · dikunjungi dan belum dikunjungi</div>
+          <div class="map-toolbar-top">
+            <div class="map-heading-group">
+              <div class="section-title">Peta Sebaran Customer</div>
+              <div class="section-note" id="mapSubtitle">Semua customer master · dikunjungi dan belum dikunjungi</div>
+            </div>
+            <div class="map-alert-action" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid">
+              <span class="map-alert-icon" aria-hidden="true">!</span>
+              <span class="map-alert-copy"><strong>GPS tidak valid</strong><small>Klik untuk melihat daftar</small></span>
+              <span class="map-alert-count" id="kpiNoGps">—</span>
+            </div>
           </div>
           <div class="map-tools">
             <div class="filter-field">
@@ -758,7 +988,7 @@
 
       <aside class="panel detail-panel">
         <div class="section-heading">
-          <div class="section-title">Customer Profile & Visit History</div>
+          <div class="section-title">Profil Customer</div>
           <div class="section-note">Customer 360</div>
         </div>
         <div id="detailContent" class="detail-content">
@@ -771,7 +1001,7 @@
       <div class="segment-header">
         <div class="segment-title-row">
           <div>
-            <div class="section-title">Monthly Visit Trend</div>
+            <div class="section-title">Tren Kunjungan Bulanan</div>
           </div>
           <div class="section-note" id="chartFilterNote">Dua perspektif: Status Pelanggan dan Pengakuan</div>
         </div>
@@ -808,8 +1038,7 @@
       <section class="panel summary-panel" id="visitSummaryPanel">
         <div class="segment-header">
           <div class="segment-title-row">
-            <div class="section-title">Ringkasan Silang Kunjungan</div>
-            <div class="section-note">Ringkasan silang kunjungan</div>
+            <div class="section-title">Ringkasan Hasil Kunjungan</div>
           </div>
           <div class="segment-controls">
             <div class="filter-field"><select id="summaryMonthFilter" data-prefix="Bulan" aria-label="Bulan ringkasan"><option value="ALL">Bulan</option></select></div>
