@@ -10,7 +10,7 @@
   const customers = data.customers;
   const visits = data.visits;
   function customerKey(code, unit) {
-    return String(unit || '') + '::' + String(code || '');
+    return JSON.stringify([String(unit || ''), String(code || '')]);
   }
 
   const customerByUnitCode = new Map();
@@ -18,6 +18,7 @@
   const visitsByCustomer = new Map();
   const latestByCustomer = new Map();
   const latestValidGpsByCustomer = new Map();
+  const allTimeVisitCounts = new Map();
   const months = Array.from(new Set(visits.map(function (visit) { return String(visit.visitDate || '').slice(0, 7); }))).filter(Boolean).sort();
   const units = Array.from(new Set(customers.map(function (customer) { return customer.unit; }))).filter(Boolean).sort();
   const STATUS = ['Active', 'Bad Debt'];
@@ -39,6 +40,7 @@
     const key = customerKey(visit.customerCode, visit.unit);
     if (!visitsByCustomer.has(key)) visitsByCustomer.set(key, []);
     visitsByCustomer.get(key).push(visit);
+    allTimeVisitCounts.set(key, (allTimeVisitCounts.get(key) || 0) + 1);
     if (isLaterVisit(visit, latestByCustomer.get(key))) latestByCustomer.set(key, visit);
     if (validCoordinate(visit.visitCoordinates) && isLaterVisit(visit, latestValidGpsByCustomer.get(key))) {
       latestValidGpsByCustomer.set(key, visit);
@@ -160,7 +162,7 @@
           acknowledgement: latestInScope ? latestInScope.acknowledgement : (visitedInScope ? customer.acknowledgement : 'Belum dikunjungi'),
           customerStatus: latestInScope ? latestInScope.customerStatus : customer.customerStatus,
           visitStatus: latestInScope ? latestInScope.visitStatus : 'Belum dikunjungi',
-          visitCount: f.month === 'ALL' ? customer.visitCount : (scopedCounts.get(key) || 0),
+          visitCount: f.month === 'ALL' ? (allTimeVisitCounts.get(key) || 0) : (scopedCounts.get(key) || 0),
           latestVisitDate: latestInScope ? latestInScope.visitDate : '',
           isVisitedInFilter: visitedInScope
         };
