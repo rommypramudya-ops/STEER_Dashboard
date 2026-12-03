@@ -117,8 +117,9 @@ function CG_autoGeocodeBatch() {
 
 /** Processes at most BATCH_SIZE eligible rows. Safe to run repeatedly. */
 function CG_processBatch_() {
-  // Use a document-scoped lock so geocoding does not block dashboard cache refreshes.
-  const lock = LockService.getDocumentLock() || LockService.getUserLock();
+  // Share the script lock with dashboard sync/snapshot jobs. This prevents
+  // the map snapshot from reading latitude/longitude halfway through a write.
+  const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) {
     return { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: -1, busy: true };
   }
@@ -200,22 +201,7 @@ function CG_processBatch_() {
       else stats.errors++;
     }
 
-    // Re-read the sheet after writes; do not count rows completed in this execution.
-    const updatedValues = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
-    for (let i = 0; i < updatedValues.length; i++) {
-      const row = updatedValues[i];
-      const address = CG_cleanAddress_(row[cols.address - 1]);
-      if (!address) continue;
-      const query = CG_buildQuery_(address, row[cols.area - 1], row[cols.province - 1]);
-      const status = String(row[cols.status - 1] || '').trim().toUpperCase();
-      const sourceAddress = String(row[cols.sourceAddress - 1] || '').trim();
-      const lat = String(row[cols.latitude - 1] || '').trim();
-      const lng = String(row[cols.longitude - 1] || '').trim();
-      if (lat && lng && status !== 'OK' && status !== 'RETRY') continue;
-      if (status === 'OK' && sourceAddress === query && lat && lng) continue;
-      if ((status === 'NOT_FOUND' || status === 'ERROR') && sourceAddress === query) continue;
-      stats.remaining++;
-    }
+    // stats.remaining was counted during the first scan, so no second full-sheet read is needed.
 
     return stats;
   } finally {
@@ -385,8 +371,11 @@ function CG_geocode_(query, cleanAddress) {
 }
 
 function CG_writeResult_(sheet, row, cols, query, result) {
-  sheet.getRange(row, cols.latitude).setValue(result.status === 'OK' ? result.lat : '');
-  sheet.getRange(row, cols.longitude).setValue(result.status === 'OK' ? result.lng : '');
+  // Latitude and longitude are guaranteed adjacent by CG_ensureColumns_.
+  sheet.getRange(row, cols.latitude, 1, 2).setValues([[
+    result.status === 'OK' ? result.lat : '',
+    result.status === 'OK' ? result.lng : ''
+  ]]);
   sheet.getRange(row, cols.status).setValue(result.status);
   sheet.getRange(row, cols.sourceAddress).setValue(query);
   sheet.getRange(row, cols.formatted).setValue(result.formatted || '');
