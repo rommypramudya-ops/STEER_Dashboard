@@ -982,7 +982,18 @@
     .coverage-stat-line strong { color: var(--navy); margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
     .coverage-stat-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--green); }
     .coverage-stat-dot.remaining { background: #C9D6E2; }
-    .coverage-unit-list { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
+    .coverage-unit-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; min-width: 0; }
+    .coverage-unit-row { display:flex; flex-direction:column; gap:7px; padding:9px 10px; border:1px solid #E5ECF3; border-radius:12px; background:linear-gradient(145deg,#FFFFFF,#F7FAFC); min-width:0; box-shadow:0 3px 10px rgba(10,17,40,.035); }
+    .coverage-unit-card-head { display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+    .coverage-unit-ident { display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .coverage-unit-ident strong { color:var(--navy); font-size:11px; font-weight:850; }
+    .coverage-unit-ident span { color:#8791A1; font-size:8px; line-height:1.25; }
+    .coverage-unit-percent { color:#087C50; font-size:13px; font-weight:900; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .coverage-unit-progress-meta { display:flex; justify-content:space-between; gap:4px; color:#788599; font-size:8px; font-variant-numeric:tabular-nums; }
+    .coverage-unit-row .coverage-track { height:5px; margin-top:0; background:#EAF0F4; }
+    .coverage-unit-row .coverage-fill { background:linear-gradient(90deg,#29ABE0,#058743); }
+    .coverage-unit-row.green .coverage-fill { background:linear-gradient(90deg,#A6CE3A,#058743); }
+    @media (max-width: 760px) { .coverage-unit-list { grid-template-columns:1fr; } }
     .coverage-unit-row {
       display: grid;
       grid-template-columns: minmax(95px,.78fr) minmax(0,1.22fr);
@@ -1748,10 +1759,20 @@
       const totalPercent = Math.max(0, Math.min(100, Number(coverage.coveragePercent || 0)));
       const circumference = 2 * Math.PI * 43;
       const dash = circumference * totalPercent / 100;
-      const unitOrder = [
-        { key: 'FSDA', short: 'SDA', label: 'Feedmill Sidoarjo', tone: 'blue' },
-        { key: 'FBLJ', short: 'BLJ', label: 'Feedmill Balaraja', tone: 'green' }
-      ];
+      const unitLabels = {
+        FSDA: 'Feedmill Sidoarjo',
+        FBLJ: 'Feedmill Balaraja',
+        COFA: 'COFA',
+        BREEDING: 'Breeding'
+      };
+      const unitOrder = Object.keys(units).sort().map(function (key, index) {
+        return {
+          key: key,
+          short: key,
+          label: unitLabels[key] || key,
+          tone: index % 2 === 0 ? 'blue' : 'green'
+        };
+      });
 
       let html = '<div class="coverage-overview">' +
         '<div class="coverage-donut" role="img" aria-label="Cakupan seluruh unit ' + totalPercent.toFixed(1) + ' persen">' +
@@ -1777,10 +1798,9 @@
         const remaining = Math.max(0, total - visited);
         const percent = Math.max(0, Math.min(100, Number(unit.coveragePercent || 0)));
         html += '<div class="coverage-unit-row ' + definition.tone + '">' +
-          '<div class="coverage-unit-ident"><strong>' + definition.short + '</strong><span>' + definition.label + '</span></div>' +
-          '<div class="coverage-unit-progress"><div class="coverage-unit-progress-meta"><span>' + formatNumber(visited) + ' / ' + formatNumber(total) + ' customer</span><strong>' + percent.toFixed(1) + '%</strong></div>' +
+          '<div class="coverage-unit-card-head"><div class="coverage-unit-ident"><strong>' + escapeHtml(definition.short) + '</strong><span>' + escapeHtml(definition.label) + '</span></div><strong class="coverage-unit-percent">' + percent.toFixed(1) + '%</strong></div>' +
+          '<div class="coverage-unit-progress-meta"><span>' + formatNumber(visited) + ' / ' + formatNumber(total) + ' customer</span><span>' + formatNumber(remaining) + ' belum</span></div>' +
           '<div class="coverage-track"><div class="coverage-fill" style="width:' + percent + '%"></div></div>' +
-          '<div class="coverage-unit-foot">' + formatNumber(remaining) + ' belum dikunjungi</div></div>' +
         '</div>';
       });
       html += '</div>';
