@@ -29,7 +29,9 @@ The `CI` workflow runs on:
 
 It checks JavaScript syntax in `Code.gs` and inline scripts in `Index.html`, parses `appsscript.json`, checks key backend endpoints and validates unique HTML element IDs. It does not access Google services or production data.
 
-Run the same check in a Node.js 22+ environment:
+The workflows use Node.js 24 and pin GitHub Actions dependencies to verified commit SHAs. The source-push workflow also pins `@google/clasp` to version `3.4.1`.
+
+Run the same check in a Node.js 24+ environment:
 
 ```bash
 npm run validate
