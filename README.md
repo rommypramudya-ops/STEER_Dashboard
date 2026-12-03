@@ -12,7 +12,7 @@ Customer Visit Dashboard built with Google Apps Script, Google Sheets, Google Dr
 - `README.txt` — Detailed operational setup, cache layout and business rules.
 - `scripts/validate-project.js` — Local/CI syntax and structure validation.
 - `.github/workflows/ci.yml` — Automatic source validation on pushes and pull requests.
-- `.github/workflows/deploy.yml` — Manual, confirmation-gated deployment to the existing Web App deployment.
+- `.github/workflows/deploy.yml` — Manual, confirmation-gated source push to Apps Script; it does not deploy a Web App version.
 
 ## Production configuration
 
