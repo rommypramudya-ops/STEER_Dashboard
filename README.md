@@ -20,15 +20,15 @@ GitHub Pages hosts the frontend. The current data API reads a local in-memory de
 - 350 customers with at least one visit.
 - 650 customers never visited.
 - Four demo units: FBLJ, FSDA, COFA, and BREEDING.
-- Three demo periods: October–December 2026.
+- Twelve demo periods: January–December 2026, with 500 visits distributed evenly (41–42 visits per month).
 - Customer addresses and coordinates are synthetic and must not be treated as real locations.
 
 ## Available dashboard behavior
 
 - Customer map with marker clustering and search.
 - Latest valid visit GPS takes precedence over customer-master coordinates; unvisited customers use customer-master coordinates.
-- Map month filter and marker coloring by unit, acknowledgement, or customer status.
-- Customer visit KPIs and coverage.
+- Map month filter and marker coloring by unit, acknowledgement, or customer status; filter controls remain on one horizontal row and omit the `: ALL` suffix.
+- Customer visit KPIs and coverage, including SDA and BLJ unit breakdown plus all-unit total.
 - Separate monthly trends for customer status and acknowledgement.
 - Visit summary matrix with customer drill-down.
 - Customer profile and visit history, including master/visit GPS comparison.
