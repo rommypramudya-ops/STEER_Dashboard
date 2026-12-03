@@ -13,7 +13,7 @@
     { city: 'Semarang', districts: ['Banyumanik', 'Tembalang', 'Pedurungan', 'Ngaliyan'], lat: -6.99, lng: 110.42, province: 'Jawa Tengah' }
   ];
   const units = ['FBLJ', 'FSDA', 'COFA', 'BREEDING'];
-  const monthLabels = ['2026-10', '2026-11', '2026-12'];
+  const monthLabels = Array.from({ length: 12 }, function (_, index) { return '2026-' + String(index + 1).padStart(2, '0'); });
   const customers = [];
   const visits = [];
   const latestByCustomer = new Map();
@@ -49,8 +49,8 @@
 
   for (let i = 1; i <= 500; i++) {
     const customer = customers[((i * 37) - 1) % 350];
-    const month = 10 + ((i - 1) % 3);
-    const day = month === 12 ? 1 + ((i * 7) % 3) : 1 + ((i * 7) % 27);
+    const month = 1 + ((i - 1) % 12);
+    const day = 1 + ((i * 7) % 27);
     const date = new Date(Date.UTC(2026, month - 1, day));
     const visitDate = date.toISOString().slice(0, 10);
     const regionName = [customer.district, customer.city, customer.province].filter(Boolean).join(', ');
