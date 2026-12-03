@@ -203,7 +203,10 @@
           unmatchedVisitedCustomers: 0,
           unitBreakdown: (function () {
             const result = {};
-            ['FSDA', 'FBLJ'].forEach(function (unitCode) {
+            const unitCodes = Array.from(new Set(customers.map(function (customer) {
+              return String(customer.unit || '').trim();
+            }).filter(Boolean))).sort();
+            unitCodes.forEach(function (unitCode) {
               const unitCustomers = customers.filter(function (customer) { return customer.unit === unitCode; });
               const visited = unitCustomers.filter(function (customer) {
                 return allTimeVisitCounts.has(customerKey(customer.customerCode, customer.unit));
