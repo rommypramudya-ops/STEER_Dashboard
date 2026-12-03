@@ -168,23 +168,30 @@
         };
       });
 
-      const visitedCustomers = scopedCounts.size;
-      const totalVisits = scopedVisits.length;
+      const periodVisitedCustomers = scopedCounts.size;
+      const periodTotalVisits = scopedVisits.length;
+      const allTimeVisitedCustomers = new Set(allTimeVisitCounts.keys()).size;
+      const allTimeTotalVisits = visits.length;
       const customersWithGps = markers.filter(function (marker) { return validCoordinate({ lat: marker.lat, lng: marker.lng }); }).length;
       return {
         markers: markers,
         totalCustomers: customers.length,
-        uniqueCustomers: visitedCustomers,
-        visitedCustomers: visitedCustomers,
-        totalVisits: totalVisits,
+        uniqueCustomers: allTimeVisitedCustomers,
+        visitedCustomers: allTimeVisitedCustomers,
+        totalVisits: allTimeTotalVisits,
+        period: {
+          month: f.month,
+          visitedCustomers: periodVisitedCustomers,
+          totalVisits: periodTotalVisits
+        },
         customersWithGps: customersWithGps,
         customersWithoutGps: customers.length - customersWithGps,
         coverage: {
           totalCustomers: customers.length,
-          visitedCustomers: visitedCustomers,
-          totalVisits: totalVisits,
-          remainingCustomers: Math.max(0, customers.length - visitedCustomers),
-          coveragePercent: customers.length ? Number((visitedCustomers / customers.length * 100).toFixed(1)) : 0,
+          visitedCustomers: allTimeVisitedCustomers,
+          totalVisits: allTimeTotalVisits,
+          remainingCustomers: Math.max(0, customers.length - allTimeVisitedCustomers),
+          coveragePercent: customers.length ? Number((allTimeVisitedCustomers / customers.length * 100).toFixed(1)) : 0,
           unmatchedVisitedCustomers: 0
         }
       };
