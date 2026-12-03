@@ -772,12 +772,12 @@
       }
     }
 
-    function openSummaryCustomerProfile(customerLookupKey) {
+    function openSummaryCustomerProfile(customerLookupKey, unit) {
       if (!customerLookupKey) return;
       document.getElementById('customerProfileModal').classList.add('show');
       document.getElementById('customerProfileModalSubtitle').textContent = 'Memuat profil dan riwayat kunjungan...';
       document.getElementById('customerProfileModalContent').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat profil pelanggan...</div>';
-      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent', '');
+      loadCustomerHistory(customerLookupKey, 'customerProfileModalContent', unit || '');
     }
 
     function closeSummaryCustomerProfile() {
@@ -956,7 +956,7 @@
       let html = '';
       rows.forEach(function (item) {
         const lookupKey = item.customerLookupKey || item.customerCode || '';
-        html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
+        html += '<button type="button" class="customer-modal-item" data-customer-key="' + escapeAttr(lookupKey) + '" data-customer-unit="' + escapeAttr(item.unit || '') + '"><div><div class="customer-modal-name">' + escapeHtml(item.customerName || '(Nama tidak tersedia)') + '</div>' +
           (item.customerCode ? '<div class="customer-modal-code">' + escapeHtml(item.customerCode) + '</div>' : '') +
           '</div><div class="customer-modal-count">' + formatNumber(item.visitCount || 0) + ' kunjungan' +
           (item.latestVisitDate ? '<br>Terakhir: ' + escapeHtml(item.latestVisitDate) : '') + '</div></button>';
@@ -964,7 +964,7 @@
       document.getElementById('summaryCustomerModalList').innerHTML = html;
       document.getElementById('summaryCustomerModalList').querySelectorAll('[data-customer-key]').forEach(function (button) {
         button.addEventListener('click', function () {
-          openSummaryCustomerProfile(button.getAttribute('data-customer-key'));
+          openSummaryCustomerProfile(button.getAttribute('data-customer-key'), button.getAttribute('data-customer-unit') || '');
         });
       });
     }
