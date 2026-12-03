@@ -73,15 +73,15 @@
     .map-tools select { width: 100%; min-width: 0; height: 30px; padding: 0 6px; font-size: 10px; white-space: nowrap; }
     .map-tools .map-dimension-filter { flex: 0 0 auto; }
     .map-tools .map-dimension-filter select { border-radius: 7px; background: #FBFCFD; font-size: 10px; padding: 0 7px; }
-    .map-tools .map-dimension-filter:nth-child(2) { width: 78px; }
-    .map-tools .map-dimension-filter:nth-child(3) { width: 100px; }
-    .map-tools .map-dimension-filter:nth-child(4) { width: 122px; }
+    .map-tools .map-dimension-filter:nth-child(2) { width: 72px; }
+    .map-tools .map-dimension-filter:nth-child(3) { width: 102px; }
+    .map-tools .map-dimension-filter:nth-child(4) { width: 126px; }
     .map-tools .map-dimension-filter:nth-child(5) { width: 116px; }
-    .map-tools > .filter-field:first-child { width: 78px; }
+    .map-tools > .filter-field:first-child { width: 76px; }
     .kpi-clickable { cursor: pointer; transition: border-color .15s, transform .15s; }
     .kpi-clickable:hover { border-color: var(--blue); transform: translateY(-1px); }
     .kpi-clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-    .map-tools .search-wrap { flex: 1 0 180px; width: 180px; min-width: 180px; }
+    .map-tools .search-wrap { flex: 1 0 200px; width: 200px; min-width: 200px; }
     .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 13px; margin-top: 11px; min-height: 18px; }
     .legend-item { display: inline-flex; align-items: center; gap: 6px; color: #596273; font-size: 10px; }
     .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); }
@@ -623,7 +623,7 @@
       const exists = items.some(function (item) { return item.value === selectedValue; });
       const prefix = select.getAttribute('data-prefix') || '';
       select.innerHTML = items.map(function (item) {
-        const text = prefix ? prefix + ' : ' + item.label : item.label;
+        const text = prefix ? (item.label === 'ALL' ? prefix : prefix + ' : ' + item.label) : item.label;
         return '<option value="' + escapeAttr(item.value) + '">' + escapeHtml(text) + '</option>';
       }).join('');
       select.value = exists ? selectedValue : 'ALL';
