@@ -24,7 +24,7 @@
     if (!old || String(visit.visitDate) >= String(old.visitDate)) latestByCustomer.set(visit.customerCode, visit);
   });
   visitsByCustomer.forEach(function (rows) {
-    rows.sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)); });
+    rows.sort(function (a, b) { return String(b.visitDate).localeCompare(String(a.visitDate)) || String(b.visitId).localeCompare(String(a.visitId)); });
   });
 
   function normalizeFilters(filters) {
@@ -288,7 +288,8 @@
         acknowledgement: latest ? latest.acknowledgement : 'Belum dikunjungi',
         customerStatus: latest ? latest.customerStatus : customer.customerStatus,
         masterAddress: customer.masterAddress || customer.address || '',
-        address: latest ? (latest.visitAddress || latest.address) : (customer.masterAddress || customer.address),
+        address: customer.address,
+        latestVisitAddress: latest ? (latest.visitAddress || latest.address) : '',
         totalVisits: shapedHistory.length,
         latestVisitDate: latest ? latest.visitDate : '',
         latestGps: latestGps,
