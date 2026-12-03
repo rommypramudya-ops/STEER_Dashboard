@@ -20,7 +20,7 @@ const CV_CONFIG = Object.freeze({
   CACHE_FOLDER_NAME: 'Customer Visit Dashboard - JSON Cache',
   CACHE_SCHEMA_VERSION: 2,
   // Increment when normalized values change; the next Refresh rebuilds existing shards in place.
-  NORMALIZATION_VERSION: 6,
+  NORMALIZATION_VERSION: 7,
   // Reject coordinates within this many degrees of (0, 0), commonly a GPS placeholder.
   GPS_NULL_ISLAND_TOLERANCE_DEGREES: 0.01
 });
@@ -475,6 +475,41 @@ function buildDashboardMeta_(manifest, mapData) {
   };
 }
 
+/**
+ * Returns unique customers with one or more visits that have no valid visit GPS.
+ * Reads the compact monthly/all-time map index, never the raw visit history.
+ */
+function getInvalidGpsVisitCustomers(month) {
+  const manifest = requireCacheManifest_();
+  const monthKeys = selectedMonthKeys_(manifest, month || 'ALL');
+  const useAllTimeSnapshot = String(month || 'ALL').toUpperCase() === 'ALL' &&
+    manifest.allTimeMapSnapshot && manifest.allTimeMapSnapshot.fileId;
+  const payloads = useAllTimeSnapshot
+    ? [readAllTimeMapSnapshot_(manifest)]
+    : readFunctionPayloads_(manifest, monthKeys, 'map');
+  const merged = mergeMapShardPayloads_(payloads);
+  const customers = (merged.customers || []).filter(function (customer) {
+    return Number(customer.invalidGpsVisitCount || 0) > 0;
+  }).map(function (customer) {
+    return {
+      customerCode: customer.customerCode || '',
+      customerName: customer.customerName || '(Nama tidak tersedia)',
+      customerLookupKey: customer.customerLookupKey || customer.customerCode || '',
+      unit: displayUnitName_(customer.unit),
+      invalidVisitCount: Number(customer.invalidGpsVisitCount || 0),
+      latestInvalidVisitDate: customer.latestInvalidGpsVisitDate || ''
+    };
+  }).sort(function (a, b) {
+    return b.invalidVisitCount - a.invalidVisitCount ||
+      a.customerName.localeCompare(b.customerName, 'id', { sensitivity: 'base' });
+  });
+  return {
+    totalInvalidGpsVisits: Number(merged.invalidGpsVisitCount || 0),
+    uniqueCustomers: customers.length,
+    customers: customers
+  };
+}
+
 function getMapSegmentData_(manifest, mapFilter) {
   const monthKeys = selectedMonthKeys_(manifest, mapFilter.month);
   const useAllTimeSnapshot = String(mapFilter.month || 'ALL').toUpperCase() === 'ALL' &&
@@ -599,14 +634,14 @@ function getMapSegmentData_(manifest, mapFilter) {
   });
 
   const coverage = getCustomerCoverageSummary_(manifest);
-  coverage.customersWithGps = customersWithGps;
-  coverage.customersWithoutGps = customersWithoutGps;
+  coverage.customersWithGps = Number(merged.validGpsVisitCount || 0);
+  coverage.customersWithoutGps = Number(merged.invalidGpsVisitCount || 0);
   return {
     markers: masterMarkers,
     totalVisits: merged.totalVisits,
     uniqueCustomers: merged.uniqueCustomers,
-    customersWithGps: masterMarkers.length,
-    customersWithoutGps: customersWithoutGps,
+    customersWithGps: Number(merged.validGpsVisitCount || 0),
+    customersWithoutGps: Number(merged.invalidGpsVisitCount || 0),
     coverage: coverage
   };
 }
@@ -1116,10 +1151,14 @@ function buildCategorySummaryFromAggregateRows_(rows, categoryField, filters) {
 function mergeMapShardPayloads_(payloads) {
   const groups = {};
   let totalVisits = 0;
+  let validGpsVisitCount = 0;
+  let invalidGpsVisitCount = 0;
   payloads.forEach(function (payload) {
     if (!payload) return;
     totalVisits += Number(payload.totalVisits || 0);
     (payload.customers || []).forEach(function (customer) {
+      validGpsVisitCount += Number(customer.validGpsVisitCount || 0);
+      invalidGpsVisitCount += Number(customer.invalidGpsVisitCount || 0);
       const key = customer.customerKey || normalizeValue_(customer.customerCode || customer.customerName);
       if (!key) return;
       if (!groups[key]) {
@@ -1127,6 +1166,12 @@ function mergeMapShardPayloads_(payloads) {
       } else {
         const target = groups[key];
         target.visitCount += Number(customer.visitCount || 0);
+        target.validGpsVisitCount = Number(target.validGpsVisitCount || 0) + Number(customer.validGpsVisitCount || 0);
+        target.invalidGpsVisitCount = Number(target.invalidGpsVisitCount || 0) + Number(customer.invalidGpsVisitCount || 0);
+        if (Number(customer.latestInvalidGpsVisitOrder || 0) > Number(target.latestInvalidGpsVisitOrder || 0)) {
+          target.latestInvalidGpsVisitOrder = Number(customer.latestInvalidGpsVisitOrder || 0);
+          target.latestInvalidGpsVisitDate = customer.latestInvalidGpsVisitDate || '';
+        }
         if (Number(customer.latestVisitOrder || 0) > Number(target.latestVisitOrder || 0)) {
           copyLatestMapFields_(target, customer);
         }
@@ -1167,6 +1212,8 @@ function mergeMapShardPayloads_(payloads) {
     markers: markers,
     customers: customers,
     totalVisits: totalVisits,
+    validGpsVisitCount: validGpsVisitCount,
+    invalidGpsVisitCount: invalidGpsVisitCount,
     uniqueCustomers: customers.length,
     customersWithoutGps: customers.filter(function (c) { return !c.coordinates; }).length
   };
@@ -1823,6 +1870,8 @@ function writeAllTimeMapSnapshot_(rootFolder, manifest) {
     generatedAt: new Date().toISOString(),
     monthCount: monthKeys.length,
     totalVisits: merged.totalVisits,
+    validGpsVisitCount: merged.validGpsVisitCount || 0,
+    invalidGpsVisitCount: merged.invalidGpsVisitCount || 0,
     customers: merged.customers || []
   };
   const folder = getSystemFolder_(rootFolder);
@@ -2027,6 +2076,10 @@ function buildCustomerMapGroups_(records) {
       latestVisitDate: latest.visitDateText,
       latestVisitOrder: latestOrder,
       visitCount: visits.length,
+      validGpsVisitCount: visits.filter(function (record) { return !!record.visitCoordinates; }).length,
+      invalidGpsVisitCount: visits.filter(function (record) { return !record.visitCoordinates; }).length,
+      latestInvalidGpsVisitDate: (visits.find(function (record) { return !record.visitCoordinates; }) || {}).visitDateText || '',
+      latestInvalidGpsVisitOrder: (function () { const invalid = visits.find(function (record) { return !record.visitCoordinates; }); return invalid ? recordOrderValue_(invalid) : 0; })(),
       coordinates: selectedCoordinates,
       coordinateDate: latestVisitGps ? latestVisitGps.visitDateText : '',
       coordinateOrder: coordinateOrder,
