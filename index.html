@@ -172,6 +172,19 @@
       .map-tools .filter-field, .map-tools .search-wrap { flex: 1 1 100%; width: 100%; }
     }
   </style>
+  <script>
+    // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
+    window.__steerStartupWatchdog = window.setTimeout(function () {
+      const overlay = document.getElementById('loading');
+      if (!overlay || !overlay.classList.contains('show')) return;
+      overlay.classList.remove('show');
+      const banner = document.getElementById('errorBanner');
+      if (banner) {
+        banner.textContent = 'Dashboard belum berhasil memulai. Periksa koneksi ke library peta/grafik, lalu muat ulang halaman.';
+        banner.style.display = 'block';
+      }
+    }, 20000);
+  </script>
 </head>
 <body>
   <div class="loading" id="loading"><div class="loading-card"><span class="spinner"></span><span id="loadingMessage">Memuat dashboard standalone...</span></div></div>
@@ -344,7 +357,7 @@
         handleDashboardError(error);
         return;
       }
-      window.setTimeout(function () {
+      window.__steerDomWatchdog = window.setTimeout(function () {
         const loading = document.getElementById('loading');
         if (loading && loading.classList.contains('show')) {
           showLoading(false);
@@ -442,6 +455,8 @@
     }
 
     function startDashboardSegments(bootstrap) {
+      window.clearTimeout(window.__steerStartupWatchdog);
+      window.clearTimeout(window.__steerDomWatchdog);
       invalidateSegmentRequests();
       ['mapPanel', 'chartPanel', 'visitSummaryPanel'].forEach(function (id) { setSegmentBusy(id, false); });
       latestDashboardData = {
@@ -552,6 +567,8 @@
     }
 
         function handleDashboardError(error) {
+      window.clearTimeout(window.__steerStartupWatchdog);
+      window.clearTimeout(window.__steerDomWatchdog);
       showLoading(false);
       document.getElementById('connectionStatus').innerHTML = '<span class="status-dot" style="background:#B42318"></span> APP ERROR';
       const message = error && error.message ? error.message : String(error);
