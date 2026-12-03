@@ -1403,6 +1403,45 @@
       #visitCoveragePanel .coverage-overview { order: -1; }
       #visitCoveragePanel .coverage-unit-list { display: grid; grid-template-columns: 1fr; }
     }
+
+    /* KPI row restored to four cards; invalid-GPS remains a keyboard-accessible drill-down. */
+    .kpis { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .kpi-invalid-gps { --kpi-accent:#D98712; --kpi-soft:rgba(251,170,27,.17); --kpi-glow:rgba(251,170,27,.13); }
+    .kpi-invalid-gps:hover { border-color:#E6A33D; }
+    .kpi-invalid-gps .kpi-value { color:#B8750C; }
+    /* Compact total block centered vertically within its right-hand column. */
+    #visitCoveragePanel .coverage-breakdown { align-items:center; }
+    #visitCoveragePanel .coverage-overview {
+      align-self:center;
+      justify-self:center;
+      width:100%;
+      max-width:270px;
+      min-height:0;
+      height:auto;
+      padding:12px 14px;
+      gap:9px;
+      justify-content:center;
+    }
+    #visitCoveragePanel .coverage-overview-topline { margin-bottom:0; }
+    #visitCoveragePanel .coverage-donut {
+      flex:0 0 98px;
+      width:98px;
+      height:98px;
+    }
+    #visitCoveragePanel .coverage-donut-center strong { font-size:22px; }
+    #visitCoveragePanel .coverage-total-count {
+      font-size:19px;
+      margin:0 0 8px;
+    }
+    #visitCoveragePanel .coverage-stat-line { margin-top:5px; padding-top:5px; }
+    #visitCoveragePanel .coverage-total-progress { margin-top:2px; }
+    @media (max-width:760px) {
+      .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #visitCoveragePanel .coverage-overview {
+        order:0;
+        max-width:100%;
+      }
+    }
 </style>
   <script>
     // Independent failsafe: still reports a startup problem if a CDN script blocks DOMContentLoaded.
@@ -1464,6 +1503,7 @@
       <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div></div>
       <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
       <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS valid</div></div>
+      <div class="panel kpi kpi-clickable kpi-invalid-gps" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid"><div class="kpi-label">GPS TIDAK VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Klik untuk melihat daftar</div></div>
     </section>
 
     <section class="map-layout">
@@ -1474,11 +1514,7 @@
               <div class="section-title">Peta Sebaran Customer</div>
               <div class="section-note" id="mapSubtitle">Semua customer master · dikunjungi dan belum dikunjungi</div>
             </div>
-            <div class="map-alert-action" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid">
-              <span class="map-alert-icon" aria-hidden="true">!</span>
-              <span class="map-alert-copy"><strong>GPS tidak valid</strong><small>Klik untuk melihat daftar</small></span>
-              <span class="map-alert-count" id="kpiNoGps">—</span>
-            </div>
+
           </div>
           <div class="map-tools">
             <div class="filter-field">
