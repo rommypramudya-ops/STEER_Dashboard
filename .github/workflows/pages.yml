@@ -24,6 +24,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate standalone dashboard
+        run: |
+          node --check mock-data.js
+          node --check steer-api.js
+          node scripts/validate-standalone.cjs
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
