@@ -11,7 +11,7 @@ Customer Visit Dashboard built with Google Apps Script, Google Sheets, Google Dr
 - `CHANGELOG.txt` — Feature and maintenance history.
 - `README.txt` — Detailed operational setup, cache layout and business rules.
 - `scripts/validate-project.js` — Local/CI syntax and structure validation.
-- `.github/workflows/ci.yml` — Automatic source validation on pushes and pull requests.
+- `.github/workflows/ci.yml` — Automatic source syntax, structure and regression validation on pushes and pull requests.
 - `.github/workflows/deploy.yml` — Manual, confirmation-gated source push to Apps Script; it does not deploy a Web App version.
 
 ## Production configuration
@@ -27,7 +27,7 @@ The `CI` workflow runs on:
 - Pushes to `main`.
 - Manual workflow dispatch.
 
-It checks JavaScript syntax in `Code.gs` and inline scripts in `Index.html`, parses `appsscript.json`, checks key backend endpoints and validates unique HTML element IDs. It does not access Google services or production data.
+It checks JavaScript syntax, runs pure helper/runtime regression tests, validates Apps Script client-callable surface, cache and lock contracts, geocoder batch writes, dashboard API contracts and unique HTML element IDs. It does not access Google services or production data.
 
 The workflows use Node.js 24 and pin GitHub Actions dependencies to verified commit SHAs. The source-push workflow also pins `@google/clasp` to version `3.4.1`.
 
@@ -69,7 +69,7 @@ The spreadsheet menu **Customer Geocoder** operates on the `List All Customers H
 2. Use **Test address samples** to inspect the address + area + province query before calling Google Maps.
 3. Run **Process next batch (20)** to geocode up to 20 eligible rows.
 4. Use **Retry NOT_FOUND / ERROR** only when failed addresses have been corrected or should be retried.
-5. **Setup geocoder** automatically installs the recurring trigger. It checks every 10 minutes, but calls Google Maps and processes up to 20 addresses only from 00:00 to 06:00 WIB (Asia/Jakarta). Outside that window it exits without geocoding. The trigger stays installed so newly added or changed addresses are picked up on subsequent nights. Use **Stop auto batch** to disable it.
+5. Setup is manual-first and does not enable a trigger. Use **Start auto batch** only when scheduled processing is intended; it checks every 10 minutes and processes up to 20 addresses only from 00:00 to 06:00 WIB (Asia/Jakarta). Outside that window it exits without geocoding. Use **Stop auto batch** to disable the trigger.
 
 Existing manually populated coordinates are preserved. Rows successfully geocoded by this module are reprocessed if their address, area, or province query changes. Successful and not-found lookups are cached in a dedicated `_CG_GEOCODE_CACHE` sheet. This feature uses the built-in Apps Script Maps service and may be subject to Google Maps geocoding quotas. It does not run during dashboard refresh.
 
@@ -93,7 +93,7 @@ The deployment workflow:
 4. Pushes the repository's Apps Script files with `clasp push --force`.
 5. Removes temporary credential files.
 
-**Important:** `clasp push --force` replaces the remote Apps Script project files with the files selected by `.claspignore`. Review changes and run validation before triggering the push. After source push, test with the Apps Script `/dev` URL. Only after successful testing should a maintainer manually create a new version of the existing Web App deployment in Apps Script. Do not assume a source push updates the production `/exec` deployment.
+**Important:** `clasp push --force` replaces the remote Apps Script project files with the files selected by `.claspignore`. Review changes and run validation before triggering the push. Use the spreadsheet menu **Refresh data dashboard** for normal incremental synchronization. After editing or deleting historical rows, inserting rows in the middle, or changing historical visit dates, use **Rebuild JSON cache penuh (koreksi historis)** and confirm the warning; ordinary incremental sync does not detect those historical edits. After a source push, test with the Apps Script `/dev` URL. Only after successful testing should a maintainer manually create a new version of the existing Web App deployment in Apps Script. Do not assume a source push updates the production `/exec` deployment.
 
 The deployment workflow is a technical scaffold. Do not run it until the Script ID is verified, both repository secrets are configured, and the account/company policy explicitly permits this access.
 
