@@ -239,7 +239,7 @@ if (backend) {
   }
 
   const manifestSaveStart = backend.indexOf('function saveCacheManifest_');
-  const manifestSaveEnd = backend.indexOf('\\nfunction ', manifestSaveStart + 10);
+  const manifestSaveEnd = backend.indexOf('\nfunction ', manifestSaveStart + 10);
   const manifestSave = manifestSaveStart >= 0 && manifestSaveEnd >= 0
     ? backend.slice(manifestSaveStart, manifestSaveEnd)
     : '';
