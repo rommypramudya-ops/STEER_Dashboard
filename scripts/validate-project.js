@@ -380,6 +380,10 @@ if (backend && geocoder) {
   const pointerPublishIndex = manifestWriter.indexOf("setProperty('CV_MANIFEST_FILE_ID'");
   if (!syncWriter.includes('const generationId = Utilities.getUuid()') ||
       !syncWriter.includes('saveCacheManifest_(folder, manifest, generationId)') ||
+      !syncWriter.includes('const shouldPublishGeneration = fullBuild || rowsScanned > 0') ||
+      syncWriter.indexOf('if (shouldPublishGeneration)') < 0 ||
+      syncWriter.indexOf('if (shouldPublishGeneration)') > syncWriter.indexOf('saveCacheManifest_(folder, manifest, generationId)') ||
+      !syncWriter.includes('A no-change refresh must not create another immutable manifest file.') ||
       !jsonWriter.includes('folder.createFile(immutableName') ||
       jsonWriter.includes('file.setContent(') ||
       !monthWriter.includes('generationId') ||
