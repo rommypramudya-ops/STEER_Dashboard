@@ -1,8 +1,6 @@
 name: Push STEER Dashboard source to Apps Script
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       confirm_push:
@@ -17,7 +15,7 @@ permissions:
 jobs:
   push:
     name: Manual Apps Script source push
-    if: ${{ github.event_name == 'push' || inputs.confirm_push == true }}
+    if: ${{ inputs.confirm_push == true }}
     runs-on: ubuntu-latest
 
     steps:
