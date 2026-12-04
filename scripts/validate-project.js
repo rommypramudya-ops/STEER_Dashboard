@@ -248,6 +248,25 @@ if (backend) {
     pass('Manifest hot-path cache with Drive fallback and post-persistence invalidation');
   }
 
+  const refreshStart = backend.indexOf('function refreshDashboardData(filters)');
+  const refreshEnd = backend.indexOf('\\nfunction ', refreshStart + 10);
+  const refreshEndpoint = refreshStart >= 0 && refreshEnd >= 0
+    ? backend.slice(refreshStart, refreshEnd)
+    : '';
+  const syncStart = backend.indexOf('function syncSourceToJsonCacheAdmin_(');
+  const syncEnd = backend.indexOf('\\nfunction ', syncStart + 10);
+  const syncWrapper = syncStart >= 0 && syncEnd >= 0
+    ? backend.slice(syncStart, syncEnd)
+    : '';
+  if (!refreshEndpoint.includes('syncSourceToJsonCacheAdmin_(false, 30000)') ||
+      !syncWrapper.includes('minimumInterval') ||
+      !syncWrapper.includes("reason: 'RECENT_SYNC'") ||
+      !syncWrapper.includes('lock.releaseLock()')) {
+    fail('Refresh burst protection', 'User-triggered refresh must apply a short global cooldown while preserving the shared lock and force-full maintenance path.');
+  } else {
+    pass('Refresh burst protection and lock release on skipped sync');
+  }
+
   const mapSegmentStart = backend.indexOf('function getMapSegmentData_(manifest, mapFilter)');
   const mapSegmentEnd = backend.indexOf('\\nfunction ', mapSegmentStart + 10);
   const mapSegment = mapSegmentStart >= 0 && mapSegmentEnd >= 0
