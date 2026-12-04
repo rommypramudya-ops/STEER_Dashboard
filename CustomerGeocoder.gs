@@ -440,51 +440,65 @@ function CG_geocode_(query, cleanAddress) {
 function CG_writeBatchResults_(sheet, cols, pendingWrites, originalValues, firstDataRow) {
   if (!pendingWrites || !pendingWrites.length) return;
 
-  const firstRow = pendingWrites[0].rowNumber;
-  const lastRow = pendingWrites[pendingWrites.length - 1].rowNumber;
-  const rowCount = lastRow - firstRow + 1;
-  const coordinateLatitude = [];
-  const coordinateLongitude = [];
-  const statuses = [];
-  const sourceAddresses = [];
-  const formattedAddresses = [];
-  const updatedAt = [];
-  const errors = [];
-
-  for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber++) {
-    const original = originalValues[rowNumber - firstDataRow] || [];
-    coordinateLatitude.push([original[cols.latitude - 1]]);
-    coordinateLongitude.push([original[cols.longitude - 1]]);
-    statuses.push([original[cols.status - 1]]);
-    sourceAddresses.push([original[cols.sourceAddress - 1]]);
-    formattedAddresses.push([original[cols.formatted - 1]]);
-    updatedAt.push([original[cols.updated - 1]]);
-    errors.push([original[cols.error - 1]]);
-  }
-
+  // Keep each write span small. If eligible addresses are far apart, create
+  // separate row groups instead of rewriting thousands of skipped rows.
+  const groups = [];
   pendingWrites.forEach(function (item) {
-    const offset = item.rowNumber - firstRow;
-    const result = item.result || {};
-    coordinateLatitude[offset][0] = result.status === 'OK' ? result.lat : '';
-    coordinateLongitude[offset][0] = result.status === 'OK' ? result.lng : '';
-    statuses[offset][0] = result.status || 'ERROR';
-    sourceAddresses[offset][0] = item.query || '';
-    formattedAddresses[offset][0] = result.formatted || '';
-    updatedAt[offset][0] = new Date();
-    errors[offset][0] = result.error || '';
+    const current = groups.length ? groups[groups.length - 1] : null;
+    if (!current || item.rowNumber - current.lastRow > 4) {
+      groups.push({ firstRow: item.rowNumber, lastRow: item.rowNumber, items: [item] });
+    } else {
+      current.lastRow = item.rowNumber;
+      current.items.push(item);
+    }
   });
 
-  // Write latitude and longitude independently: older sheets may have these
-  // columns separated by other fields, so never assume adjacency.
-  sheet.getRange(firstRow, cols.latitude, rowCount, 1).setValues(coordinateLatitude);
-  sheet.getRange(firstRow, cols.longitude, rowCount, 1).setValues(coordinateLongitude);
-  sheet.getRange(firstRow, cols.status, rowCount, 1).setValues(statuses);
-  sheet.getRange(firstRow, cols.sourceAddress, rowCount, 1).setValues(sourceAddresses);
-  sheet.getRange(firstRow, cols.formatted, rowCount, 1).setValues(formattedAddresses);
-  sheet.getRange(firstRow, cols.updated, rowCount, 1).setValues(updatedAt);
-  sheet.getRange(firstRow, cols.error, rowCount, 1).setValues(errors);
-}
+  groups.forEach(function (group) {
+    const firstRow = group.firstRow;
+    const lastRow = group.lastRow;
+    const rowCount = lastRow - firstRow + 1;
+    const coordinateLatitude = [];
+    const coordinateLongitude = [];
+    const statuses = [];
+    const sourceAddresses = [];
+    const formattedAddresses = [];
+    const updatedAt = [];
+    const errors = [];
 
+    for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber++) {
+      const original = originalValues[rowNumber - firstDataRow] || [];
+      coordinateLatitude.push([original[cols.latitude - 1]]);
+      coordinateLongitude.push([original[cols.longitude - 1]]);
+      statuses.push([original[cols.status - 1]]);
+      sourceAddresses.push([original[cols.sourceAddress - 1]]);
+      formattedAddresses.push([original[cols.formatted - 1]]);
+      updatedAt.push([original[cols.updated - 1]]);
+      errors.push([original[cols.error - 1]]);
+    }
+
+    group.items.forEach(function (item) {
+      const offset = item.rowNumber - firstRow;
+      const result = item.result || {};
+      coordinateLatitude[offset][0] = result.status === 'OK' ? result.lat : '';
+      coordinateLongitude[offset][0] = result.status === 'OK' ? result.lng : '';
+      statuses[offset][0] = result.status || 'ERROR';
+      sourceAddresses[offset][0] = item.query || '';
+      formattedAddresses[offset][0] = result.formatted || '';
+      updatedAt[offset][0] = new Date();
+      errors[offset][0] = result.error || '';
+    });
+
+    // Write latitude and longitude independently: older sheets may have these
+    // columns separated by other fields, so never assume adjacency.
+    sheet.getRange(firstRow, cols.latitude, rowCount, 1).setValues(coordinateLatitude);
+    sheet.getRange(firstRow, cols.longitude, rowCount, 1).setValues(coordinateLongitude);
+    sheet.getRange(firstRow, cols.status, rowCount, 1).setValues(statuses);
+    sheet.getRange(firstRow, cols.sourceAddress, rowCount, 1).setValues(sourceAddresses);
+    sheet.getRange(firstRow, cols.formatted, rowCount, 1).setValues(formattedAddresses);
+    sheet.getRange(firstRow, cols.updated, rowCount, 1).setValues(updatedAt);
+    sheet.getRange(firstRow, cols.error, rowCount, 1).setValues(errors);
+  });
+}
 function CG_cacheKey_(query) {
   return CG_CONFIG.CACHE_VERSION + '|' + String(query).toLowerCase().replace(/\s+/g, ' ').trim();
 }
