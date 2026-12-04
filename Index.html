@@ -114,6 +114,8 @@
     .dual-chart-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
     .dual-chart-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px; min-width: 0; }
     .dual-chart-title { color: var(--navy); font-size: 12px; font-weight: 800; margin-bottom: 8px; text-align: center; }
+    .chart-definition-note { color: var(--muted); font-size: 9px; line-height: 1.45; margin: -2px 2px 9px; text-align: left; }
+    .chart-definition-note b { color: var(--navy); font-weight: 800; }
     .chart-wrap { height: 285px; position: relative; }
     .summary-panel { padding: 16px; min-width: 0; margin-bottom: 0; }
     .visit-summary-grid { display: grid; grid-template-columns: minmax(320px, .9fr) minmax(0, 1.55fr); gap: 14px; align-items: stretch; margin-bottom: 14px; }
@@ -2311,7 +2313,7 @@
     <div class="customer-modal customer-profile-modal">
       <div class="customer-modal-header">
         <div>
-          <div class="customer-modal-title" id="customerProfileModalTitle">Customer Profile &amp; Visit History</div>
+          <div class="customer-modal-title" id="customerProfileModalTitle">Profil Pelanggan &amp; Riwayat Kunjungan</div>
           <div class="customer-modal-subtitle" id="customerProfileModalSubtitle">Memuat profil pelanggan...</div>
         </div>
         <button class="customer-modal-close" id="customerProfileModalClose" type="button" aria-label="Tutup">×</button>
@@ -2326,7 +2328,7 @@
         <div class="brand-mark">CV</div>
         <div>
           <h1>STEER Dashboard</h1>
-          <div class="subtitle">Credit Intelligence Center · Customer Visit Intelligence</div>
+          <div class="subtitle">Credit Intelligence Center · Customer Visit Monitoring</div>
         </div>
       </div>
       <div class="header-actions"><button class="theme-toggle" id="themeToggle" type="button" aria-label="Ganti ke dark mode" title="Ganti ke dark mode"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark Mode</span></button><button class="refresh-btn" id="refreshButton" type="button">↻ Refresh</button><div class="system-status" id="connectionStatus"><span class="status-dot"></span> CONNECTING</div></div>
@@ -2335,10 +2337,10 @@
     <div class="error-banner" id="errorBanner"></div>
 
     <section class="kpis">
-      <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div></div>
-      <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Dikunjungi / total customer master</div></div>
+      <div class="panel kpi"><div class="kpi-label">TOTAL KUNJUNGAN</div><div class="kpi-value" id="kpiVisits">—</div><div class="kpi-note">Total kunjungan yang ditangani oleh Team CC Unit, tidak termasuk pelanggan yang ditangani oleh Task Force.</div></div>
+      <div class="panel kpi"><div class="kpi-label">PELANGGAN DIKUNJUNGI</div><div class="kpi-value" id="kpiCustomers">—</div><div class="kpi-note" id="kpiCustomerCoverageNote">Pelanggan dikunjungi / total master pelanggan</div></div>
       <div class="panel kpi"><div class="kpi-label">MARKER DENGAN GPS</div><div class="kpi-value" id="kpiGps">—</div><div class="kpi-note">Jumlah kunjungan dengan GPS valid</div></div>
-      <div class="panel kpi kpi-clickable kpi-invalid-gps" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar customer dengan kunjungan GPS tidak valid"><div class="kpi-label">GPS TIDAK VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Klik untuk melihat daftar</div></div>
+      <div class="panel kpi kpi-clickable kpi-invalid-gps" id="kpiNoGpsCard" role="button" tabindex="0" aria-label="Lihat daftar pelanggan dengan kunjungan GPS tidak valid"><div class="kpi-label">GPS TIDAK VALID</div><div class="kpi-value" id="kpiNoGps">—</div><div class="kpi-note">Klik untuk melihat daftar</div></div>
     </section>
 
     <section class="map-layout">
@@ -2346,8 +2348,8 @@
         <div class="map-toolbar">
           <div class="map-toolbar-top">
             <div class="map-heading-group">
-              <div class="section-title">Peta Sebaran Customer</div>
-              <div class="section-note" id="mapSubtitle">Semua customer master · dikunjungi dan belum dikunjungi</div>
+              <div class="section-title">Peta Sebaran Pelanggan</div>
+              <div class="section-note" id="mapSubtitle">Semua pelanggan · dikunjungi dan belum dikunjungi</div>
             </div>
 
           </div>
@@ -2371,8 +2373,8 @@
 
       <aside class="panel detail-panel">
         <div class="section-heading">
-          <div class="section-title">Profil Customer</div>
-          <div class="section-note">Customer 360</div>
+          <div class="section-title">Profil Pelanggan</div>
+          <div class="section-note">Pelanggan 360</div>
         </div>
         <div id="detailContent" class="detail-content">
           <div class="empty-state"><div><div class="empty-icon">⌖</div><strong>Pilih marker pelanggan</strong><div style="font-size:11px;margin-top:6px;line-height:1.5">Profil dan seluruh riwayat kunjungan akan ditampilkan di sini.</div></div></div>
@@ -2395,7 +2397,7 @@
       </div>
       <div class="dual-chart-grid">
         <div class="dual-chart-card">
-          <div class="dual-chart-title">Berdasarkan Status Pelanggan</div>
+          <div class="dual-chart-title">Berdasarkan Status Pelanggan</div><div class="chart-definition-note"><b>Active:</b> Pelanggan yang masih bertransaksi. <b>Bad Debt:</b> Pelanggan yang tidak melakukan pengambilan dan sudah masuk &gt;90 hari, namun masih ditangani oleh Unit.</div>
           <div class="chart-wrap"><canvas id="statusVisitChart"></canvas></div>
         </div>
         <div class="dual-chart-card">
@@ -2409,8 +2411,8 @@
       <section class="panel summary-panel coverage-panel" id="visitCoveragePanel">
         <div class="section-heading">
           <div>
-            <div class="section-title">Cakupan Kunjungan Customer</div>
-            <div class="summary-coverage-note">Pelanggan yang sudah dikunjungi / Total Customer master</div>
+            <div class="section-title">Cakupan Kunjungan Pelanggan</div>
+            <div class="summary-coverage-note">Pelanggan yang sudah dikunjungi / Total master pelanggan</div>
           </div>
         </div>
         <div id="visitCoverageBreakdown" class="coverage-breakdown">
@@ -2730,8 +2732,8 @@
         ? ' · ' + formatNumber(coverage.unmatchedVisitedCustomers) + ' kode kunjungan tidak cocok master'
         : '';
       const coverageNote = coverage.coveragePercent !== undefined
-        ? coverage.coveragePercent + '% dari Total Customer · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
-        : 'Dikunjungi / total customer master';
+        ? coverage.coveragePercent + '% dari Total Pelanggan · ' + formatNumber(coverage.remainingCustomers || 0) + ' belum dikunjungi' + unmatchedNote
+        : 'Pelanggan dikunjungi / total master pelanggan';
       document.getElementById('kpiCustomerCoverageNote').textContent = coverageNote;
       renderVisitCoverageBreakdown(coverage);
       document.getElementById('kpiGps').textContent = formatNumber(kpi.customersWithGps || 0);
@@ -2814,7 +2816,7 @@
             '<div class="coverage-stat-line"><i class="coverage-stat-dot visited"></i><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
             '<div class="coverage-stat-line"><i class="coverage-stat-dot remaining"></i><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
           '</div>' +
-          '<div class="coverage-total-progress"><div class="coverage-track"><div class="coverage-fill" style="width:' + totalPercent + '%"></div></div><span>' + totalPercent.toFixed(1) + '% dari Customer Master</span></div>' +
+          '<div class="coverage-total-progress"><div class="coverage-track"><div class="coverage-fill" style="width:' + totalPercent + '%"></div></div><span>' + totalPercent.toFixed(1) + '% dari Master Pelanggan</span></div>' +
         '</div>';
       container.innerHTML = html;
     }
@@ -2905,12 +2907,12 @@
       const mapMonthLabel = document.getElementById('mapMonthFilter').value === 'ALL' ? 'Semua riwayat' : (document.getElementById('mapMonthFilter').selectedOptions[0]?.textContent || '');
       const visitedOnMap = visible.filter(function (m) { return m.isVisitedInFilter !== false; }).length;
       const unvisitedOnMap = visible.length - visitedOnMap;
-      document.getElementById('mapSubtitle').textContent = visible.length + ' customer master ber-GPS · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi · ' + mapMonthLabel;
+      document.getElementById('mapSubtitle').textContent = visible.length + ' Pelanggan · ' + visitedOnMap + ' dikunjungi · ' + unvisitedOnMap + ' belum dikunjungi · ' + mapMonthLabel;
       const warning = document.getElementById('gpsWarning');
       const mapData = latestDashboardData ? (latestDashboardData.map || latestDashboardData.kpi || {}) : {};
       const noGps = mapData.customersWithoutGps || 0;
       warning.style.display = noGps > 0 ? 'block' : 'none';
-      warning.textContent = noGps > 0 ? noGps + ' customer master belum memiliki koordinat GPS valid. Mereka tetap masuk coverage, tetapi belum dapat ditampilkan sebagai marker.' : '';
+      warning.textContent = noGps > 0 ? noGps + ' pelanggan belum memiliki koordinat GPS valid. Mereka tetap masuk coverage, tetapi belum dapat ditampilkan sebagai marker.' : '';
 
       if (bounds.length === 1) map.setView(bounds[0], 13);
       else if (bounds.length > 1) map.fitBounds(bounds, { padding: [25, 25], maxZoom: 13 });
@@ -2982,18 +2984,18 @@
       html += profileCell('Nilai Piutang', formatAmount(c.receivable));
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master customer</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
-      if (c.masterCoordinates) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat Customer Master (referensi)</label><div>' + Number(c.masterCoordinates.lat).toFixed(6) + ', ' + Number(c.masterCoordinates.lng).toFixed(6) + '</div></div>';
-      html += '<div class="profile-cell" style="grid-column:1/-1"><label>' + (data.unvisited ? 'Alamat Customer Master' : 'Alamat kunjungan terakhir') + '</label><div>' + escapeHtml(address || '-') + '</div></div>';
+      if (c.masterCoordinates) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat Master Pelanggan (referensi)</label><div>' + Number(c.masterCoordinates.lat).toFixed(6) + ', ' + Number(c.masterCoordinates.lng).toFixed(6) + '</div></div>';
+      html += '<div class="profile-cell" style="grid-column:1/-1"><label>' + (data.unvisited ? 'Alamat Master Pelanggan' : 'Alamat kunjungan terakhir') + '</label><div>' + escapeHtml(address || '-') + '</div></div>';
       if (data.unvisited) {
-        html += '<div class="location-difference"><strong>Customer belum pernah dikunjungi</strong><div>Lokasi marker berasal dari koordinat Customer Master dan dapat digunakan sebagai referensi lokasi customer.</div></div>';
+        html += '<div class="location-difference"><strong>Pelanggan belum pernah dikunjungi</strong><div>Lokasi marker berasal dari koordinat Master Pelanggan dan dapat digunakan sebagai referensi lokasi pelanggan.</div></div>';
       }
       if (c.latestGps) html += '<div class="profile-cell" style="grid-column:1/-1"><label>GPS Kunjungan Terakhir' + (c.latestGpsSource ? ' · ' + escapeHtml(c.latestGpsSource) : '') + '</label><div>' + c.latestGps.lat.toFixed(6) + ', ' + c.latestGps.lng.toFixed(6) + (c.latestGpsDate ? ' · ' + escapeHtml(c.latestGpsDate) : '') + '</div></div>';
       html += '</div>';
       if (c.discrepancyVisitCount) {
         html += '<div class="location-difference"><strong>Perhatian: ditemukan perbedaan lokasi</strong>' +
-          formatNumber(c.discrepancyVisitCount) + ' riwayat kunjungan memiliki perbedaan alamat atau koordinat lebih dari 50 meter dari Customer Master.</div>';
+          formatNumber(c.discrepancyVisitCount) + ' riwayat kunjungan memiliki perbedaan alamat atau koordinat lebih dari 50 meter dari Master Pelanggan.</div>';
       }
-      html += '<div class="history-heading"><strong>Customer Profile &amp; Visit History</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
+      html += '<div class="history-heading"><strong>Profil Pelanggan &amp; Riwayat Kunjungan</strong><span class="history-count">' + formatNumber(data.historyCount || 0) + ' record</span></div>';
       if (data.historyTruncated) html += '<div class="section-note" style="margin-bottom:9px">Menampilkan ' + history.length + ' kunjungan terbaru dari total ' + data.historyCount + ' record.</div>';
       html += '<div class="timeline">';
       if (!history.length) html += '<div class="visit-detail">Belum ada riwayat kunjungan.</div>';
