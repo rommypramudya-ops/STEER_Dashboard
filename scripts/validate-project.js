@@ -249,12 +249,12 @@ if (backend) {
   }
 
   const refreshStart = backend.indexOf('function refreshDashboardData(filters)');
-  const refreshEnd = backend.indexOf('\\nfunction ', refreshStart + 10);
+  const refreshEnd = backend.indexOf('\nfunction ', refreshStart + 10);
   const refreshEndpoint = refreshStart >= 0 && refreshEnd >= 0
     ? backend.slice(refreshStart, refreshEnd)
     : '';
   const syncStart = backend.indexOf('function syncSourceToJsonCacheAdmin_(');
-  const syncEnd = backend.indexOf('\\nfunction ', syncStart + 10);
+  const syncEnd = backend.indexOf('\nfunction ', syncStart + 10);
   const syncWrapper = syncStart >= 0 && syncEnd >= 0
     ? backend.slice(syncStart, syncEnd)
     : '';
@@ -268,7 +268,7 @@ if (backend) {
   }
 
   const mapSegmentStart = backend.indexOf('function getMapSegmentData_(manifest, mapFilter)');
-  const mapSegmentEnd = backend.indexOf('\\nfunction ', mapSegmentStart + 10);
+  const mapSegmentEnd = backend.indexOf('\nfunction ', mapSegmentStart + 10);
   const mapSegment = mapSegmentStart >= 0 && mapSegmentEnd >= 0
     ? backend.slice(mapSegmentStart, mapSegmentEnd)
     : '';
@@ -291,7 +291,7 @@ if (backend && geocoder) {
   function functionSource(source, name) {
     const start = source.indexOf('function ' + name + '(');
     if (start < 0) return '';
-    const next = source.indexOf('\\nfunction ', start + 10);
+    const next = source.indexOf('\nfunction ', start + 10);
     return source.slice(start, next < 0 ? source.length : next);
   }
 
