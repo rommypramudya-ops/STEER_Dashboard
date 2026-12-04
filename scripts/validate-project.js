@@ -354,13 +354,18 @@ if (backend && geocoder) {
     pass('Dashboard maintenance actions require spreadsheet UI context and scheduled trigger identity');
   }
 
+  const geocoderBatchWriter = functionSource(geocoder, 'CG_writeBatchResults_');
   if (!geocoder.includes('LockService.getScriptLock()') ||
       geocoder.includes('LockService.getDocumentLock()') ||
-      !geocoder.includes('sheet.getRange(row, cols.latitude, 1, 2).setValues') ||
+      !geocoderBatchWriter.includes('sheet.getRange(firstRow, cols.latitude, rowCount, 1).setValues') ||
+      !geocoderBatchWriter.includes('sheet.getRange(firstRow, cols.longitude, rowCount, 1).setValues') ||
+      !geocoder.includes('pendingCacheEntries.length') ||
+      !geocoder.includes('pendingCacheEntries.length, 8').toString() ||
+      geocoder.includes('CG_saveCacheEntry_(') ||
       geocoder.includes('const updatedValues = sheet.getRange')) {
-    fail('Geocoder concurrency and I/O contract', 'Geocoder must share the dashboard script lock, batch adjacent coordinate writes, and avoid a second full-sheet scan.');
+    fail('Geocoder concurrency and I/O contract', 'Geocoder must share the dashboard lock, batch coordinate/metadata writes, batch cache appends and avoid a second full-sheet scan.');
   } else {
-    pass('Geocoder serialization, batched coordinate writes and single-scan processing');
+    pass('Geocoder serialization, batched row writes/cache appends and single-scan processing');
   }
 }
 
