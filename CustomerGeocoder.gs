@@ -164,12 +164,16 @@ function CG_processBatch_() {
     }
 
     const width = sheet.getLastColumn();
-    const values = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+    const sourceRange = sheet.getRange(2, 1, lastRow - 1, width);
+    const rawValues = sourceRange.getValues();
+    const displayValues = sourceRange.getDisplayValues();
     const cache = CG_loadCache_();
+    const pendingWrites = [];
+    const pendingCacheEntries = [];
     const stats = { processed: 0, success: 0, notFound: 0, skipped: 0, errors: 0, remaining: 0 };
 
-    for (let i = 0; i < values.length; i++) {
-      const row = values[i];
+    for (let i = 0; i < displayValues.length; i++) {
+      const row = displayValues[i];
       const rowNumber = i + 2;
       const address = CG_cleanAddress_(row[cols.address - 1]);
       if (!address) {
@@ -220,16 +224,34 @@ function CG_processBatch_() {
         }
         if (result.status !== 'ERROR') {
           cache[cacheKey] = result;
-          CG_saveCacheEntry_(cacheKey, query, result);
+          pendingCacheEntries.push([
+            cacheKey, query, result.status, result.lat || '', result.lng || '',
+            result.formatted || '', result.error || '', new Date()
+          ]);
         }
         Utilities.sleep(CG_CONFIG.DELAY_MS);
       }
 
-      CG_writeResult_(sheet, rowNumber, cols, query, result);
+      pendingWrites.push({ rowNumber: rowNumber, query: query, result: result });
       stats.processed++;
       if (result.status === 'OK') stats.success++;
       else if (result.status === 'NOT_FOUND') stats.notFound++;
       else stats.errors++;
+    }
+
+    // Batch the sheet mutations after geocoding. The original typed cell values
+    // are retained for rows skipped between processed rows.
+    CG_writeBatchResults_(sheet, cols, pendingWrites, rawValues, 2);
+
+    // Persist all cache entries in one range write instead of one appendRow per address.
+    if (pendingCacheEntries.length) {
+      const cacheSheet = CG_getCacheSheet_();
+      cacheSheet.getRange(
+        cacheSheet.getLastRow() + 1,
+        1,
+        pendingCacheEntries.length,
+        8
+      ).setValues(pendingCacheEntries);
     }
 
     // stats.remaining was counted during the first scan, so no second full-sheet read is needed.
@@ -415,17 +437,52 @@ function CG_geocode_(query, cleanAddress) {
   };
 }
 
-function CG_writeResult_(sheet, row, cols, query, result) {
-  // Latitude and longitude are guaranteed adjacent by CG_ensureColumns_.
-  sheet.getRange(row, cols.latitude, 1, 2).setValues([[
-    result.status === 'OK' ? result.lat : '',
-    result.status === 'OK' ? result.lng : ''
-  ]]);
-  sheet.getRange(row, cols.status).setValue(result.status);
-  sheet.getRange(row, cols.sourceAddress).setValue(query);
-  sheet.getRange(row, cols.formatted).setValue(result.formatted || '');
-  sheet.getRange(row, cols.updated).setValue(new Date());
-  sheet.getRange(row, cols.error).setValue(result.error || '');
+function CG_writeBatchResults_(sheet, cols, pendingWrites, originalValues, firstDataRow) {
+  if (!pendingWrites || !pendingWrites.length) return;
+
+  const firstRow = pendingWrites[0].rowNumber;
+  const lastRow = pendingWrites[pendingWrites.length - 1].rowNumber;
+  const rowCount = lastRow - firstRow + 1;
+  const coordinateLatitude = [];
+  const coordinateLongitude = [];
+  const statuses = [];
+  const sourceAddresses = [];
+  const formattedAddresses = [];
+  const updatedAt = [];
+  const errors = [];
+
+  for (let rowNumber = firstRow; rowNumber <= lastRow; rowNumber++) {
+    const original = originalValues[rowNumber - firstDataRow] || [];
+    coordinateLatitude.push([original[cols.latitude - 1]]);
+    coordinateLongitude.push([original[cols.longitude - 1]]);
+    statuses.push([original[cols.status - 1]]);
+    sourceAddresses.push([original[cols.sourceAddress - 1]]);
+    formattedAddresses.push([original[cols.formatted - 1]]);
+    updatedAt.push([original[cols.updated - 1]]);
+    errors.push([original[cols.error - 1]]);
+  }
+
+  pendingWrites.forEach(function (item) {
+    const offset = item.rowNumber - firstRow;
+    const result = item.result || {};
+    coordinateLatitude[offset][0] = result.status === 'OK' ? result.lat : '';
+    coordinateLongitude[offset][0] = result.status === 'OK' ? result.lng : '';
+    statuses[offset][0] = result.status || 'ERROR';
+    sourceAddresses[offset][0] = item.query || '';
+    formattedAddresses[offset][0] = result.formatted || '';
+    updatedAt[offset][0] = new Date();
+    errors[offset][0] = result.error || '';
+  });
+
+  // Write latitude and longitude independently: older sheets may have these
+  // columns separated by other fields, so never assume adjacency.
+  sheet.getRange(firstRow, cols.latitude, rowCount, 1).setValues(coordinateLatitude);
+  sheet.getRange(firstRow, cols.longitude, rowCount, 1).setValues(coordinateLongitude);
+  sheet.getRange(firstRow, cols.status, rowCount, 1).setValues(statuses);
+  sheet.getRange(firstRow, cols.sourceAddress, rowCount, 1).setValues(sourceAddresses);
+  sheet.getRange(firstRow, cols.formatted, rowCount, 1).setValues(formattedAddresses);
+  sheet.getRange(firstRow, cols.updated, rowCount, 1).setValues(updatedAt);
+  sheet.getRange(firstRow, cols.error, rowCount, 1).setValues(errors);
 }
 
 function CG_cacheKey_(query) {
