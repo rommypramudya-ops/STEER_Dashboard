@@ -402,6 +402,7 @@ if (backend && geocoder) {
   try {
     const sandbox = {
       CV_CONFIG: { CACHE_SCHEMA_VERSION: 2 },
+      MimeType: { PLAIN_TEXT: 'text/plain' },
       getSystemFolder_: () => ({
         createFile: (name, content) => ({
           getId: () => 'manifest-new-id',
@@ -430,6 +431,7 @@ if (backend && geocoder) {
 
     const failingSandbox = {
       CV_CONFIG: { CACHE_SCHEMA_VERSION: 2 },
+      MimeType: { PLAIN_TEXT: 'text/plain' },
       getSystemFolder_: () => ({
         createFile: (name, content) => ({
           getId: () => 'unpublished-candidate',
@@ -595,9 +597,9 @@ if (backend && html) {
     : '';
   if (!coveragePanelMarkup ||
       coveragePanelMarkup.includes('summaryMonthFilter') ||
-      !coveragePanelMarkup.includes('Cakupan Kunjungan Customer') ||
-      !coveragePanelMarkup.includes('Pelanggan yang sudah dikunjungi / Total Customer master') ||
-      !html.includes("'% dari Total Customer · '") ||
+      !coveragePanelMarkup.includes('Cakupan Kunjungan Pelanggan') ||
+      !coveragePanelMarkup.includes('Pelanggan yang sudah dikunjungi / Total master pelanggan') ||
+      !html.includes("'% dari Total Pelanggan · '") ||
       !html.includes("normalizeFilterValue(value) !== 'belum dikunjungi'") ||
       !html.includes("normalizeFilterValue(value) !== 'tidak diketahui'") ||
       !html.includes("{ value: 'Sudah dikunjungi', label: 'Sudah Dikunjungi' }") ||
@@ -638,7 +640,7 @@ if (backend && html) {
   if (!backend.includes('const snapshot = readCustomerDirectorySnapshot_(manifest);') ||
       !backend.includes('isVisitedInFilter: !!visit') ||
       !html.includes('Belum dikunjungi pada periode ini') ||
-      !html.includes('customer master ber-GPS')) {
+      !html.includes("' Pelanggan · '")) {
     fail('Customer master map integration', 'Map must plot geocoded customer-master coordinates and distinguish customers not visited in the selected period.');
   } else {
     pass('Customer master map integration and unvisited-customer state');
