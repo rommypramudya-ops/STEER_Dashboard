@@ -1,6 +1,7 @@
 2026-12-04 – Geocoder Batch I/O and Cache Maintenance Controls
 - Customer Geocoder now reads typed and display values once, batches latitude/longitude plus metadata writes by column, and appends new geocoder cache entries in one setValues call per batch.
 - Geocoder coordinate writes no longer assume LATITUDE and LONGITUDE columns are adjacent; existing sheets with separated columns are handled safely.
+- Geocoder writes are grouped by nearby source rows so sparse eligible addresses do not cause a large range update across many skipped rows.
 - Added spreadsheet-menu actions for normal incremental refresh and confirmation-gated full JSON cache rebuild after historical edits, deletions, middle-row inserts or moved visit dates.
 - Added runtime regression coverage for geocoder batch writes, preserved skipped rows and non-adjacent coordinate columns.
 
