@@ -723,7 +723,7 @@ function getMapSegmentData_(manifest, mapFilter) {
  * entire customer master sheet on every dashboard request.
  */
 /** Write the current customer master rows once per directory signature. */
-function writeCustomerDirectorySnapshot_(rootFolder, entries, signature, totalMasterCustomers) {
+function writeCustomerDirectorySnapshot_(rootFolder, entries, signature, totalMasterCustomers, generationId) {
   const folder = getSystemFolder_(rootFolder);
   const payload = {
     schemaVersion: 1,
@@ -733,12 +733,8 @@ function writeCustomerDirectorySnapshot_(rootFolder, entries, signature, totalMa
     entries: entries || []
   };
   const content = JSON.stringify(payload);
-  const iterator = folder.getFilesByName('customer_directory.json');
-  const file = iterator.hasNext()
-    ? iterator.next()
-    : folder.createFile('customer_directory.json', content, MimeType.PLAIN_TEXT);
-  if (iterator.hasNext()) {}
-  if (file.getBlob().getDataAsString('UTF-8') !== content) file.setContent(content);
+  const fileName = 'customer_directory__' + String(generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '') + '.json';
+  const file = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
   return {
     fileId: file.getId(),
     signature: signature,
@@ -1481,6 +1477,7 @@ function syncSourceToJsonCache_(forceFull) {
 
   const folder = getCacheFolder_();
   const nowIso = new Date().toISOString();
+  const generationId = Utilities.getUuid().replace(/-/g, '');
   let manifest;
   let rowsScanned = 0;
   let recordsRead = 0;
@@ -1506,17 +1503,13 @@ function syncSourceToJsonCache_(forceFull) {
       const deduplicated = deduplicateVisits_(grouped[monthKey]);
       duplicatesSkipped += grouped[monthKey].length - deduplicated.length;
       const existing = previousFiles[monthKey] || null;
-      const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existing);
+      const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existing, null, generationId);
       monthFiles[monthKey] = fileInfo;
       updatedMonths.push(monthKey);
     });
 
-    // Remove stale month shards only after the replacement set has been written.
-    Object.keys(previousFiles).forEach(function (monthKey) {
-      if (!monthFiles[monthKey]) {
-        trashMonthCacheInfo_(previousFiles[monthKey]);
-      }
-    });
+    // Keep old-generation shards intact until the new manifest pointer is published.
+    // Physical cleanup is deferred to a separate safe maintenance pass.
 
     const uniqueAll = [];
     Object.keys(grouped).forEach(function (monthKey) {
@@ -1572,7 +1565,7 @@ function syncSourceToJsonCache_(forceFull) {
             touchedHistoryHashes[customerHistoryHash_(customerLookupKeyForRecord_(record))] = true;
           }
         });
-        const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existingInfo, Object.keys(touchedHistoryHashes));
+        const fileInfo = writeMonthCache_(folder, monthKey, deduplicated, existingInfo, Object.keys(touchedHistoryHashes), generationId);
         manifest.monthFiles[monthKey] = fileInfo;
         updatedMonths.push(monthKey);
       });
@@ -1606,17 +1599,19 @@ function syncSourceToJsonCache_(forceFull) {
       folder,
       context.customerDirectoryEntries,
       context.customerDirectorySignature,
-      context.customerDirectoryTotal
+      context.customerDirectoryTotal,
+      generationId
     );
   }
 
   // Build one compact all-time map index after source changes. The dashboard's
   // default ALL filter then reads one Drive JSON file instead of every month shard.
   if (fullBuild || updatedMonths.length || !manifest.allTimeMapSnapshot || !manifest.allTimeMapSnapshot.fileId) {
-    manifest.allTimeMapSnapshot = writeAllTimeMapSnapshot_(folder, manifest);
+    manifest.allTimeMapSnapshot = writeAllTimeMapSnapshot_(folder, manifest, generationId);
   }
 
-  saveCacheManifest_(folder, manifest);
+  manifest.generationId = generationId;
+  saveCacheManifest_(folder, manifest, generationId);
   return {
     mode: manifest.lastSyncMode,
     rowsScanned: rowsScanned,
@@ -2036,7 +2031,7 @@ function getSystemFolder_(rootFolder) {
 }
 
 /** Persist the merged all-time customer map once per sync, avoiding N monthly Drive reads on ALL. */
-function writeAllTimeMapSnapshot_(rootFolder, manifest) {
+function writeAllTimeMapSnapshot_(rootFolder, manifest, generationId) {
   const monthKeys = Object.keys(manifest.monthFiles || {}).sort();
   const monthPayloads = readFunctionPayloads_(manifest, monthKeys, 'map');
   const merged = mergeMapShardPayloads_(monthPayloads);
@@ -2051,11 +2046,8 @@ function writeAllTimeMapSnapshot_(rootFolder, manifest) {
   };
   const folder = getSystemFolder_(rootFolder);
   const content = JSON.stringify(payload);
-  const iterator = folder.getFilesByName('map_all.json');
-  const file = iterator.hasNext()
-    ? iterator.next()
-    : folder.createFile('map_all.json', content, MimeType.PLAIN_TEXT);
-  if (file.getBlob().getDataAsString('UTF-8') !== content) file.setContent(content);
+  const fileName = 'map_all__' + String(generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '') + '.json';
+  const file = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
   return {
     fileId: file.getId(),
     monthCount: monthKeys.length,
@@ -2150,22 +2142,17 @@ function saveCacheManifest_(rootFolder, manifest) {
   } catch (ignore) {}
 }
 
-function writeFunctionJson_(rootFolder, functionName, monthKey, fileName, payload, existingFileId) {
+function writeFunctionJson_(rootFolder, functionName, monthKey, fileName, payload, existingFileId, generationId) {
   const folder = getFunctionMonthFolder_(rootFolder, functionName, monthKey);
-  let file = null;
-  if (existingFileId) {
-    try { file = DriveApp.getFileById(existingFileId); } catch (ignore) {}
-  }
   const content = JSON.stringify(payload);
-  if (file && !file.isTrashed()) {
-    file.setContent(content);
-  } else {
-    file = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
-  }
-  return { fileId: file.getId(), fileName: fileName, folderId: folder.getId() };
+  const safeGeneration = String(generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '');
+  const immutableName = fileName.replace(/\.json$/i, '') + '__' + safeGeneration + '.json';
+  // Never overwrite a file referenced by the currently published manifest.
+  const file = folder.createFile(immutableName, content, MimeType.PLAIN_TEXT);
+  return { fileId: file.getId(), fileName: immutableName, folderId: folder.getId() };
 }
 
-function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHistoryHashes) {
+function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHistoryHashes, generationId) {
   const nowIso = new Date().toISOString();
   const oldInfo = existingInfo || {};
   const oldFiles = oldInfo.files || {};
@@ -2196,12 +2183,12 @@ function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHi
   const customerLookupPayload = buildVisitSummaryCustomerIndex_(records, monthKey);
 
   const files = {
-    visits: writeFunctionJson_(rootFolder, 'SOURCE_VISITS', monthKey, 'records.json', sourcePayload, oldFiles.visits && oldFiles.visits.fileId),
-    map: writeFunctionJson_(rootFolder, 'CUSTOMER_MAP', monthKey, 'map.json', mapPayload, oldFiles.map && oldFiles.map.fileId),
-    trend: writeFunctionJson_(rootFolder, 'MONTHLY_VISIT_TREND', monthKey, 'trend.json', aggregatePayload, oldFiles.trend && oldFiles.trend.fileId),
-    acknowledgementSummary: writeFunctionJson_(rootFolder, 'ACKNOWLEDGEMENT_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.acknowledgementSummary && oldFiles.acknowledgementSummary.fileId),
-    statusSummary: writeFunctionJson_(rootFolder, 'CUSTOMER_STATUS_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.statusSummary && oldFiles.statusSummary.fileId),
-    summaryCustomers: writeFunctionJson_(rootFolder, 'VISIT_SUMMARY_CUSTOMERS', monthKey, 'customers.json', customerLookupPayload, oldFiles.summaryCustomers && oldFiles.summaryCustomers.fileId)
+    visits: writeFunctionJson_(rootFolder, 'SOURCE_VISITS', monthKey, 'records.json', sourcePayload, oldFiles.visits && oldFiles.visits.fileId, generationId),
+    map: writeFunctionJson_(rootFolder, 'CUSTOMER_MAP', monthKey, 'map.json', mapPayload, oldFiles.map && oldFiles.map.fileId, generationId),
+    trend: writeFunctionJson_(rootFolder, 'MONTHLY_VISIT_TREND', monthKey, 'trend.json', aggregatePayload, oldFiles.trend && oldFiles.trend.fileId, generationId),
+    acknowledgementSummary: writeFunctionJson_(rootFolder, 'ACKNOWLEDGEMENT_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.acknowledgementSummary && oldFiles.acknowledgementSummary.fileId, generationId),
+    statusSummary: writeFunctionJson_(rootFolder, 'CUSTOMER_STATUS_SUMMARY', monthKey, 'summary.json', aggregatePayload, oldFiles.statusSummary && oldFiles.statusSummary.fileId, generationId),
+    summaryCustomers: writeFunctionJson_(rootFolder, 'VISIT_SUMMARY_CUSTOMERS', monthKey, 'customers.json', customerLookupPayload, oldFiles.summaryCustomers && oldFiles.summaryCustomers.fileId, generationId)
   };
 
   const customerRecords = groupRecordsByCustomerHash_(records);
@@ -2211,9 +2198,7 @@ function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHi
   // during an incremental sync. A full build (no touched list) rebuilds all shards.
   Object.keys(oldHistoryFiles).forEach(function (hash) {
     if (customerRecords[hash]) historyFiles[hash] = oldHistoryFiles[hash];
-    else {
-      try { DriveApp.getFileById(oldHistoryFiles[hash].fileId).setTrashed(true); } catch (ignore) {}
-    }
+    // Obsolete files are retained until a safe post-publication cleanup pass.
   });
   const hashesToWrite = touchedHistoryHashes ? touchedHistoryHashes : Object.keys(customerRecords);
   hashesToWrite.forEach(function (hash) {
@@ -2230,7 +2215,7 @@ function writeMonthCache_(rootFolder, monthKey, records, existingInfo, touchedHi
     };
     historyFiles[hash] = writeFunctionJson_(
       rootFolder, 'CUSTOMER_HISTORY', monthKey, filename, payload,
-      oldHistory && oldHistory.fileId
+      oldHistory && oldHistory.fileId, generationId
     );
   });
 
