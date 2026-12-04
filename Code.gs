@@ -344,7 +344,9 @@ function getVisitSummaryCustomers(filters) {
 
 /** Called only by the Refresh button: sync appended rows, then reload the map, dual trend and combined visit summary. */
 function refreshDashboardData(filters) {
-  const syncResult = syncSourceToJsonCacheAdmin_(false);
+  // A short global cooldown prevents repeated dashboard clicks or parallel
+  // domain users from rescanning Sheets and rewriting the same JSON cache.
+  const syncResult = syncSourceToJsonCacheAdmin_(false, 30000);
   const data = getDashboardBootstrap();
   data.filters = normalizeSegmentFilters_(filters || {});
   data.meta.sync = syncResult;
@@ -1387,10 +1389,25 @@ function rebuildJsonCache_() {
 // -----------------------------------------------------------------------------
 
 /** Public sync function. The script lock prevents two refreshes writing the same shard. */
-function syncSourceToJsonCacheAdmin_(forceFull) {
+function syncSourceToJsonCacheAdmin_(forceFull, minIntervalMs) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Tunggu proses tersebut selesai lalu coba kembali.');
   try {
+    const minimumInterval = Math.max(0, Number(minIntervalMs) || 0);
+    if (minimumInterval > 0) {
+      const currentManifest = readCacheManifest_();
+      const lastSyncMs = currentManifest ? Date.parse(currentManifest.lastSyncedAt || '') : 0;
+      const elapsedMs = Date.now() - lastSyncMs;
+      if (lastSyncMs > 0 && elapsedMs >= 0 && elapsedMs < minimumInterval) {
+        return {
+          skipped: true,
+          reason: 'RECENT_SYNC',
+          lastSyncedAt: currentManifest.lastSyncedAt,
+          nextSyncAvailableAt: new Date(lastSyncMs + minimumInterval).toISOString(),
+          elapsedMs: elapsedMs
+        };
+      }
+    }
     return syncSourceToJsonCache_(!!forceFull);
   } finally {
     lock.releaseLock();
