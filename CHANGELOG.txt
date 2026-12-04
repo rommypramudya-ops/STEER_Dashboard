@@ -4,6 +4,7 @@
 - JSON cache writers now create immutable generation-specific monthly shards and snapshots instead of overwriting files referenced by the active manifest.
 - The candidate manifest is read back and verified before a single Script Properties pointer update publishes the new generation. Old files remain intact if a write or publication step fails.
 - Added regression checks for immutable writes, pointer publication order and simulated pointer-update failure.
+- Existing caches are migrated automatically through one full rebuild when atomicGenerationVersion=1 is not yet present.
 - No-change refreshes skip manifest publication, avoiding unnecessary Drive writes and generation-file growth.
 - Automatic old-generation cleanup remains disabled until a bounded retention-based garbage collector is designed and tested.
 
