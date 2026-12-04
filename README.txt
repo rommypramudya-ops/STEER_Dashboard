@@ -60,6 +60,15 @@ Incremental sync detects appended rows, but does not detect edits/deletions/inse
 Customer Visit Dashboard > Rebuild JSON cache penuh (koreksi historis)
 Confirm the warning to perform a full source rebuild. This action is separate from the normal incremental refresh and may take longer.
 
+
+ATOMIC JSON CACHE GENERATIONS
+-----------------------------
+Cache publication uses immutable generation files. Each sync writes new monthly shards, customer-history shards and snapshots without overwriting files referenced by the currently published manifest. The candidate manifest is written as a new immutable file, read back and verified, then published by updating the Script Properties pointer CV_MANIFEST_FILE_ID. The Script Cache is warmed only after that pointer update succeeds.
+
+If a shard write, snapshot write, manifest verification or pointer update fails before publication, the previous manifest pointer and its referenced files remain intact. The incomplete candidate files are not used by dashboard readers. The original manifest.json is still supported as a one-time migration fallback when no pointer exists.
+
+Old-generation and incomplete candidate files are intentionally retained for now; automatic deletion is disabled to protect rollback and readers that may still hold an older manifest. This means Drive storage can grow after repeated full rebuilds or incremental updates. A separate bounded garbage-collection process with a retention window must be implemented and tested before old generations are removed. Do not manually delete cache JSON files while the dashboard is active.
+
 FUNCTION-SPECIFIC DASHBOARD READS
 ---------------------------------
 - Customer Visit Map reads CUSTOMER_MAP partitions only. A selected month reads one month; ALL reads map month partitions to merge one marker per customer.
