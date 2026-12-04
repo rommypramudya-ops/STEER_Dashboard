@@ -1465,7 +1465,8 @@ function syncSourceToJsonCache_(forceFull) {
 
   let fullBuild = forceFull || !oldManifest;
   if (oldManifest) {
-    if (oldManifest.source.spreadsheetId !== sourceIdentity.spreadsheetId ||
+    if (Number(oldManifest.atomicGenerationVersion || 0) < 1 ||
+        oldManifest.source.spreadsheetId !== sourceIdentity.spreadsheetId ||
         String(oldManifest.source.sheetId) !== String(sourceIdentity.sheetId) ||
         oldManifest.header.signature !== headerSignature ||
         oldManifest.customerDirectorySignature !== context.customerDirectorySignature ||
@@ -1517,6 +1518,7 @@ function syncSourceToJsonCache_(forceFull) {
     });
     manifest = {
       schemaVersion: CV_CONFIG.CACHE_SCHEMA_VERSION,
+      atomicGenerationVersion: 1,
       normalizationVersion: CV_CONFIG.NORMALIZATION_VERSION,
       customerDirectorySignature: context.customerDirectorySignature,
       source: sourceIdentity,
