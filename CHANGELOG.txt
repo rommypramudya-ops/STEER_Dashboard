@@ -1,3 +1,9 @@
+2026-12-04 – Geocoder Batch I/O and Cache Maintenance Controls
+- Customer Geocoder now reads typed and display values once, batches latitude/longitude plus metadata writes by column, and appends new geocoder cache entries in one setValues call per batch.
+- Geocoder coordinate writes no longer assume LATITUDE and LONGITUDE columns are adjacent; existing sheets with separated columns are handled safely.
+- Added spreadsheet-menu actions for normal incremental refresh and confirmation-gated full JSON cache rebuild after historical edits, deletions, middle-row inserts or moved visit dates.
+- Added runtime regression coverage for geocoder batch writes, preserved skipped rows and non-adjacent coordinate columns.
+
 2026-12-04 – Dashboard Response and Cache Optimization
 - Added a bounded Script Cache for the JSON manifest, with Drive fallback on cache miss/invalid content and cache refresh only after successful manifest persistence. Oversized manifests bypass Script Cache safely.
 - Added a 30-second shared cooldown to user-triggered source refreshes, reducing repeated Sheets scans and Drive JSON rewrites while preserving forced maintenance rebuilds.
