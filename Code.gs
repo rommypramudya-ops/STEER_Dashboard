@@ -2098,21 +2098,25 @@ function cacheStructureDescription_() {
 function readCacheManifest_() {
   const cache = CacheService.getScriptCache();
   const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;
+  const properties = PropertiesService.getScriptProperties();
+  const manifestFileId = properties.getProperty('CV_MANIFEST_FILE_ID');
   let cached = null;
   try { cached = cache.get(cacheKey); } catch (ignore) {}
   if (cached) {
     try {
-      const cachedManifest = JSON.parse(cached);
-      if (cachedManifest && cachedManifest.schemaVersion === CV_CONFIG.CACHE_SCHEMA_VERSION) {
+      const envelope = JSON.parse(cached);
+      const cachedManifest = envelope && envelope.manifest;
+      const pointerMatches = manifestFileId
+        ? envelope.fileId === manifestFileId
+        : envelope.legacy === true;
+      if (pointerMatches && cachedManifest &&
+          cachedManifest.schemaVersion === CV_CONFIG.CACHE_SCHEMA_VERSION) {
         return cachedManifest;
       }
     } catch (ignore) {
       try { cache.remove(cacheKey); } catch (cacheError) {}
     }
   }
-
-  const properties = PropertiesService.getScriptProperties();
-  const manifestFileId = properties.getProperty('CV_MANIFEST_FILE_ID');
   let file = null;
   if (manifestFileId) {
     try {
@@ -2139,7 +2143,11 @@ function readCacheManifest_() {
   // Script Cache has a per-value size limit. Cache only safely small manifests;
   // Drive remains the source of truth when the manifest grows beyond that limit.
   try {
-    const content = JSON.stringify(parsed);
+    const content = JSON.stringify({
+      fileId: file.getId(),
+      legacy: !manifestFileId,
+      manifest: parsed
+    });
     if (Utilities.newBlob(content).getBytes().length < 90000) {
       cache.put(cacheKey, content, 300);
     }
@@ -2177,8 +2185,9 @@ function saveCacheManifest_(rootFolder, manifest, generationId) {
   const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;
   try {
     const cache = CacheService.getScriptCache();
-    if (Utilities.newBlob(content).getBytes().length < 90000) {
-      cache.put(cacheKey, content, 300);
+    const cacheContent = JSON.stringify({ fileId: candidate.getId(), legacy: false, manifest: manifest });
+    if (Utilities.newBlob(cacheContent).getBytes().length < 90000) {
+      cache.put(cacheKey, cacheContent, 300);
     } else {
       cache.remove(cacheKey);
     }
