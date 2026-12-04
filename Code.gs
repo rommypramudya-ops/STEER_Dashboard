@@ -1256,12 +1256,39 @@ function buildCategorySummaryFromAggregateRows_(rows, categoryField, filters) {
 }
 
 function mergeMapShardPayloads_(payloads) {
+  const validPayloads = (payloads || []).filter(function (payload) { return !!payload; });
+
+  // The normal dashboard path reads one pre-aggregated monthly or all-time
+  // shard. Reuse its immutable customer array instead of cloning every object
+  // and constructing a marker array that no caller consumes.
+  if (validPayloads.length === 1) {
+    const payload = validPayloads[0];
+    const customers = Array.isArray(payload.customers) ? payload.customers : [];
+    let validGpsVisitCount = Number(payload.validGpsVisitCount || 0);
+    let invalidGpsVisitCount = Number(payload.invalidGpsVisitCount || 0);
+    if (payload.validGpsVisitCount === undefined || payload.invalidGpsVisitCount === undefined) {
+      validGpsVisitCount = 0;
+      invalidGpsVisitCount = 0;
+      customers.forEach(function (customer) {
+        validGpsVisitCount += Number(customer.validGpsVisitCount || 0);
+        invalidGpsVisitCount += Number(customer.invalidGpsVisitCount || 0);
+      });
+    }
+    return {
+      customers: customers,
+      totalVisits: Number(payload.totalVisits || 0),
+      validGpsVisitCount: validGpsVisitCount,
+      invalidGpsVisitCount: invalidGpsVisitCount,
+      uniqueCustomers: customers.length,
+      customersWithoutGps: customers.filter(function (customer) { return !customer.coordinates; }).length
+    };
+  }
+
   const groups = {};
   let totalVisits = 0;
   let validGpsVisitCount = 0;
   let invalidGpsVisitCount = 0;
-  payloads.forEach(function (payload) {
-    if (!payload) return;
+  validPayloads.forEach(function (payload) {
     totalVisits += Number(payload.totalVisits || 0);
     const hasPayloadGpsMetrics = payload.validGpsVisitCount !== undefined &&
       payload.invalidGpsVisitCount !== undefined;
@@ -1302,36 +1329,13 @@ function mergeMapShardPayloads_(payloads) {
   });
 
   const customers = Object.keys(groups).map(function (key) { return groups[key]; });
-  const markers = customers.filter(function (c) { return !!c.coordinates; }).map(function (c) {
-    return {
-      customerCode: c.customerCode,
-      customerLookupKey: c.customerLookupKey,
-      customerName: c.customerName,
-      unit: displayUnitName_(c.unit),
-      acknowledgement: c.acknowledgement || 'Tidak diisi',
-      customerStatus: c.customerStatus || 'Tidak diisi',
-      visitStatus: c.visitStatus,
-      receivable: c.receivable,
-      address: c.address,
-      district: c.district,
-      city: c.city,
-      province: c.province,
-      latestVisitDate: c.latestVisitDate,
-      visitCount: c.visitCount,
-      lat: c.coordinates.lat,
-      lng: c.coordinates.lng,
-      coordinateDate: c.coordinateDate,
-      coordinateSource: c.coordinateSource
-    };
-  });
   return {
-    markers: markers,
     customers: customers,
     totalVisits: totalVisits,
     validGpsVisitCount: validGpsVisitCount,
     invalidGpsVisitCount: invalidGpsVisitCount,
     uniqueCustomers: customers.length,
-    customersWithoutGps: customers.filter(function (c) { return !c.coordinates; }).length
+    customersWithoutGps: customers.filter(function (customer) { return !customer.coordinates; }).length
   };
 }
 
