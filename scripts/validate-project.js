@@ -382,6 +382,8 @@ if (backend && geocoder) {
   const pointerPublishIndex = manifestWriter.indexOf("setProperty('CV_MANIFEST_FILE_ID'");
   if (!syncWriter.includes('const generationId = Utilities.getUuid()') ||
       !syncWriter.includes('saveCacheManifest_(folder, manifest, generationId)') ||
+      !syncWriter.includes('Number(oldManifest.atomicGenerationVersion || 0) < 1') ||
+      !syncWriter.includes('atomicGenerationVersion: 1') ||
       !syncWriter.includes('const shouldPublishGeneration = fullBuild || rowsScanned > 0') ||
       syncWriter.indexOf('if (shouldPublishGeneration)') < 0 ||
       syncWriter.indexOf('if (shouldPublishGeneration)') > syncWriter.indexOf('saveCacheManifest_(folder, manifest, generationId)') ||
