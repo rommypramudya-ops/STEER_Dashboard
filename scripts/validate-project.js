@@ -238,6 +238,29 @@ if (backend) {
     pass('Summary-index manifest writes are serialized');
   }
 
+  if (!backend.includes("const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;") ||
+      !backend.includes('const cached = cache.get(cacheKey)') ||
+      !backend.includes('cache.put(cacheKey, content, 300)') ||
+      !backend.includes('cache.remove(cacheKey)') ||
+      backend.indexOf('file.setContent(content);') > backend.indexOf('cache.put(cacheKey, content, 300)')) {
+    fail('Manifest hot-path cache', 'Manifest reads should use a bounded Script Cache with Drive fallback, and writes must update cache only after Drive persistence.');
+  } else {
+    pass('Manifest hot-path cache with Drive fallback and post-persistence invalidation');
+  }
+
+  const mapSegmentStart = backend.indexOf('function getMapSegmentData_(manifest, mapFilter)');
+  const mapSegmentEnd = backend.indexOf('\\nfunction ', mapSegmentStart + 10);
+  const mapSegment = mapSegmentStart >= 0 && mapSegmentEnd >= 0
+    ? backend.slice(mapSegmentStart, mapSegmentEnd)
+    : '';
+  if (!mapSegment.includes('const masterCodes = {};') ||
+      !mapSegment.includes('!!masterCodes[codeKey]') ||
+      mapSegment.includes('Object.keys(masterByKey).some')) {
+    fail('Map customer matching complexity', 'Map matching must use a precomputed customer-code lookup rather than scanning all master markers for each visit customer.');
+  } else {
+    pass('Map customer matching uses indexed lookup instead of nested full scan');
+  }
+
   if (!backend.includes("if (message.indexOf('Data pelanggan tidak ditemukan:') !== 0) throw error;")) {
     fail('Customer profile error propagation', 'Unexpected Drive/cache errors must not be silently treated as an unvisited customer.');
   } else {
