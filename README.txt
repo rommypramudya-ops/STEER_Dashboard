@@ -52,6 +52,14 @@ On subsequent Refresh clicks:
 
 If no new source rows exist, no monthly JSON partition is rewritten.
 
+For faster repeat requests, the last successful manifest is cached in Apps Script Script Cache for up to 5 minutes. Drive remains the source of truth; cache misses, invalid entries or oversized manifests fall back to Drive. The spreadsheet-menu action "Refresh data dashboard" runs the normal incremental sync. User-triggered dashboard refreshes also use a shared 30-second cooldown to prevent repeated source reads and cache rewrites.
+
+IMPORTANT SOURCE-EDIT LIMITATION
+-------------------------------
+Incremental sync detects appended rows, but does not detect edits/deletions/insertion in the middle of the source table or historical visit-date changes. After making those corrections, open the source spreadsheet and choose:
+Customer Visit Dashboard > Rebuild JSON cache penuh (koreksi historis)
+Confirm the warning to perform a full source rebuild. This action is separate from the normal incremental refresh and may take longer.
+
 FUNCTION-SPECIFIC DASHBOARD READS
 ---------------------------------
 - Customer Visit Map reads CUSTOMER_MAP partitions only. A selected month reads one month; ALL reads map month partitions to merge one marker per customer.
@@ -101,7 +109,7 @@ MAINTENANCE / DIAGNOSTICS
 -------------------------
 - diagnoseSource_(): checks source connection, detected header row/columns, current source row and checkpoint.
 - diagnoseJsonCache_(): returns cache root URL, monthly manifest and function folder structure.
-- rebuildJsonCache_(): force-rebuilds all function/month JSON files after historical corrections or deletions.
+- Full rebuild is also available from the source spreadsheet menu and asks for confirmation before rescanning all source rows.
 
 DATA RULES / LIMITATIONS
 ------------------------
