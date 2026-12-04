@@ -1430,7 +1430,7 @@ function rebuildJsonCache_() {
 // Incremental source -> monthly JSON cache
 // -----------------------------------------------------------------------------
 
-/** Public sync function. The script lock prevents two refreshes writing the same shard. */
+/** Internal serialized sync wrapper. The script lock prevents two refreshes writing the same shard. */
 function syncSourceToJsonCacheAdmin_(forceFull, minIntervalMs) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Refresh lain sedang berjalan. Tunggu proses tersebut selesai lalu coba kembali.');
