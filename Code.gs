@@ -586,6 +586,11 @@ function getMapSegmentData_(manifest, mapFilter) {
     const existing = masterByKey[key];
     if (!existing || (!existing.coordinates && entry.coordinates)) masterByKey[key] = entry;
   });
+  const masterCodes = {};
+  Object.keys(masterByKey).forEach(function (masterKey) {
+    const entry = masterByKey[masterKey];
+    masterCodes[normalizeValue_(entry.customerCode)] = true;
+  });
   Object.keys(masterByKey).forEach(function (masterKey) {
     const entry = masterByKey[masterKey];
     const codeKey = normalizeValue_(entry.customerCode);
@@ -632,10 +637,7 @@ function getMapSegmentData_(manifest, mapFilter) {
     const unitKey = normalizeValue_(displayUnitName_(customer.unit));
     const exactKey = codeKey + '\u001f' + unitKey;
     const hasMasterMatch = !!masterByKey[exactKey] ||
-      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) &&
-       Object.keys(masterByKey).some(function (key) {
-         return key.indexOf(codeKey + '\u001f') === 0;
-       }));
+      ((visitByCode[codeKey] && visitByCode[codeKey].length === 1) && !!masterCodes[codeKey]);
     const coordinates = customer.coordinates;
     if (hasMasterMatch || !coordinates ||
         !isFinite(Number(coordinates.lat)) || !isFinite(Number(coordinates.lng))) return;
@@ -2029,6 +2031,21 @@ function cacheStructureDescription_() {
 }
 
 function readCacheManifest_() {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;
+  let cached = null;
+  try { cached = cache.get(cacheKey); } catch (ignore) {}
+  if (cached) {
+    try {
+      const cachedManifest = JSON.parse(cached);
+      if (cachedManifest && cachedManifest.schemaVersion === CV_CONFIG.CACHE_SCHEMA_VERSION) {
+        return cachedManifest;
+      }
+    } catch (ignore) {
+      try { cache.remove(cacheKey); } catch (cacheError) {}
+    }
+  }
+
   const root = getCacheFolder_();
   const folder = getSystemFolder_(root);
   const iterator = folder.getFilesByName('manifest.json');
@@ -2037,6 +2054,15 @@ function readCacheManifest_() {
   if (file.isTrashed()) return null;
   const parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
   if (!parsed || parsed.schemaVersion !== CV_CONFIG.CACHE_SCHEMA_VERSION) return null;
+
+  // Script Cache has a per-value size limit. Cache only safely small manifests;
+  // Drive remains the source of truth when the manifest grows beyond that limit.
+  try {
+    const content = JSON.stringify(parsed);
+    if (Utilities.newBlob(content).getBytes().length < 90000) {
+      cache.put(cacheKey, content, 300);
+    }
+  } catch (ignore) {}
   return parsed;
 }
 
@@ -2052,6 +2078,17 @@ function saveCacheManifest_(rootFolder, manifest) {
     file = folder.createFile('manifest.json', content, MimeType.PLAIN_TEXT);
   }
   PropertiesService.getScriptProperties().setProperty('CV_MANIFEST_FILE_ID', file.getId());
+
+  // Keep the hot-path manifest cache in sync only after Drive persistence succeeds.
+  const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;
+  try {
+    const cache = CacheService.getScriptCache();
+    if (Utilities.newBlob(content).getBytes().length < 90000) {
+      cache.put(cacheKey, content, 300);
+    } else {
+      cache.remove(cacheKey);
+    }
+  } catch (ignore) {}
 }
 
 function writeFunctionJson_(rootFolder, functionName, monthKey, fileName, payload, existingFileId) {
