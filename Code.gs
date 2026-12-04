@@ -2097,12 +2097,28 @@ function readCacheManifest_() {
     }
   }
 
-  const root = getCacheFolder_();
-  const folder = getSystemFolder_(root);
-  const iterator = folder.getFilesByName('manifest.json');
-  if (!iterator.hasNext()) return null;
-  const file = iterator.next();
-  if (file.isTrashed()) return null;
+  const properties = PropertiesService.getScriptProperties();
+  const manifestFileId = properties.getProperty('CV_MANIFEST_FILE_ID');
+  let file = null;
+  if (manifestFileId) {
+    try {
+      file = DriveApp.getFileById(manifestFileId);
+      if (file.isTrashed()) file = null;
+    } catch (ignore) {
+      file = null;
+    }
+  }
+
+  // Backward-compatible migration path for the original mutable manifest.json.
+  if (!file) {
+    const root = getCacheFolder_();
+    const folder = getSystemFolder_(root);
+    const iterator = folder.getFilesByName('manifest.json');
+    if (!iterator.hasNext()) return null;
+    file = iterator.next();
+    if (file.isTrashed()) return null;
+  }
+
   const parsed = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
   if (!parsed || parsed.schemaVersion !== CV_CONFIG.CACHE_SCHEMA_VERSION) return null;
 
@@ -2117,20 +2133,33 @@ function readCacheManifest_() {
   return parsed;
 }
 
-function saveCacheManifest_(rootFolder, manifest) {
+function saveCacheManifest_(rootFolder, manifest, generationId) {
   const folder = getSystemFolder_(rootFolder);
-  const iterator = folder.getFilesByName('manifest.json');
+  const id = String(generationId || manifest.generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '');
+  manifest.generationId = id;
+  const fileName = 'manifest__' + id + '.json';
   const content = JSON.stringify(manifest);
-  let file;
-  if (iterator.hasNext()) {
-    file = iterator.next();
-    file.setContent(content);
-  } else {
-    file = folder.createFile('manifest.json', content, MimeType.PLAIN_TEXT);
-  }
-  PropertiesService.getScriptProperties().setProperty('CV_MANIFEST_FILE_ID', file.getId());
 
-  // Keep the hot-path manifest cache in sync only after Drive persistence succeeds.
+  // Phase 1: write and verify an immutable manifest candidate. The currently
+  // published pointer remains unchanged if creation or verification fails.
+  const candidate = folder.createFile(fileName, content, MimeType.PLAIN_TEXT);
+  const persisted = candidate.getBlob().getDataAsString('UTF-8');
+  if (persisted !== content) {
+    try { candidate.setTrashed(true); } catch (ignore) {}
+    throw new Error('MANIFEST_WRITE_VERIFY_FAILED: Manifest baru tidak lolos verifikasi konten.');
+  }
+  const verified = JSON.parse(persisted);
+  if (!verified || verified.generationId !== id ||
+      verified.schemaVersion !== CV_CONFIG.CACHE_SCHEMA_VERSION) {
+    try { candidate.setTrashed(true); } catch (ignore) {}
+    throw new Error('MANIFEST_VALIDATION_FAILED: Manifest baru tidak valid.');
+  }
+
+  // Phase 2: publish using one Script Properties pointer update. Old immutable
+  // shards and the previous manifest remain available if this step fails.
+  PropertiesService.getScriptProperties().setProperty('CV_MANIFEST_FILE_ID', candidate.getId());
+
+  // Phase 3: warm the hot-path cache only after pointer publication succeeds.
   const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;
   try {
     const cache = CacheService.getScriptCache();
