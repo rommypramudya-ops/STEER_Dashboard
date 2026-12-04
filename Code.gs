@@ -2135,7 +2135,7 @@ function readCacheManifest_() {
 
 function saveCacheManifest_(rootFolder, manifest, generationId) {
   const folder = getSystemFolder_(rootFolder);
-  const id = String(generationId || manifest.generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '');
+  const id = String(generationId || Utilities.getUuid()).replace(/[^a-zA-Z0-9_-]/g, '');
   manifest.generationId = id;
   const fileName = 'manifest__' + id + '.json';
   const content = JSON.stringify(manifest);
