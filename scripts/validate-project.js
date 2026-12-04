@@ -359,8 +359,7 @@ if (backend && geocoder) {
       geocoder.includes('LockService.getDocumentLock()') ||
       !geocoderBatchWriter.includes('sheet.getRange(firstRow, cols.latitude, rowCount, 1).setValues') ||
       !geocoderBatchWriter.includes('sheet.getRange(firstRow, cols.longitude, rowCount, 1).setValues') ||
-      !geocoder.includes('pendingCacheEntries.length') ||
-      !geocoder.includes('pendingCacheEntries.length, 8').toString() ||
+      !/pendingCacheEntries\.length,\s*8\s*\)\.setValues\(pendingCacheEntries\)/.test(geocoder) ||
       geocoder.includes('CG_saveCacheEntry_(') ||
       geocoder.includes('const updatedValues = sheet.getRange')) {
     fail('Geocoder concurrency and I/O contract', 'Geocoder must share the dashboard lock, batch coordinate/metadata writes, batch cache appends and avoid a second full-sheet scan.');
