@@ -1,3 +1,10 @@
+2026-12-04 – Dashboard Response and Cache Optimization
+- Added a bounded Script Cache for the JSON manifest, with Drive fallback on cache miss/invalid content and cache refresh only after successful manifest persistence. Oversized manifests bypass Script Cache safely.
+- Added a 30-second shared cooldown to user-triggered source refreshes, reducing repeated Sheets scans and Drive JSON rewrites while preserving forced maintenance rebuilds.
+- Indexed customer codes during map assembly to remove a repeated full master-list scan for unmatched visit customers.
+- Added a single-shard fast path for monthly/all-time map payloads. It reuses the persisted customer array and avoids cloning each customer and building an unused marker array.
+- Added regression checks for manifest caching, refresh burst protection, map lookup complexity and single-shard merge behavior. No cache schema or normalization version change is required.
+
 2026-12-03 – Security, Concurrency and Geocoder Hardening
 - Marked legacy dashboard endpoints, diagnostics, forced rebuild, direct sync and customer-history helpers as private from google.script.run; retained only the endpoints required by the dashboard UI.
 - Customer profile lookup now falls back to customer-master-only data only when visit history is genuinely absent. Drive, cache and permission errors are propagated instead of being silently hidden.
