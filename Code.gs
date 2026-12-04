@@ -33,6 +33,8 @@ function onOpen(e) {
   SpreadsheetApp.getUi()
     .createMenu('Customer Visit Dashboard')
     .addItem('Buka Dashboard', 'openCustomerVisitDashboard')
+    .addItem('Refresh data dashboard', 'refreshDashboardDataFromMenu')
+    .addItem('Rebuild JSON cache penuh (koreksi historis)', 'CV_rebuildJsonCacheFromMenu')
     .addSeparator()
     .addItem('Refresh map snapshot sekarang', 'CV_refreshCustomerMapSnapshotFromMenu')
     .addItem('Aktifkan refresh map harian (06:10 WIB)', 'CV_enableDailyMapRefresh')
@@ -60,6 +62,42 @@ function CV_enableDailyMapRefresh() {
     .inTimezone(CV_CONFIG.TIME_ZONE)
     .create();
   ui.alert('Refresh map harian aktif. Snapshot customer master akan diperiksa setiap hari sekitar pukul 06:10 WIB.');
+}
+
+/** Run the regular incremental sync from the spreadsheet menu. */
+function refreshDashboardDataFromMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const result = syncSourceToJsonCacheAdmin_(false);
+  ui.alert(
+    'REFRESH DASHBOARD SELESAI\n\n' +
+    'Mode: ' + result.mode + '\n' +
+    'Baris diperiksa: ' + result.rowsScanned + '\n' +
+    'Record valid dibaca: ' + result.validRecordsRead + '\n' +
+    'Bulan diperbarui: ' + result.monthFilesUpdated + '\n' +
+    'Cache record: ' + result.cacheRecordCount + '\n\n' +
+    result.message
+  );
+}
+
+/** Explicit full rebuild for historical edits, deletions, row insertions or moved visit dates. */
+function CV_rebuildJsonCacheFromMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const choice = ui.alert(
+    'REBUILD JSON CACHE PENUH',
+    'Proses ini membaca ulang seluruh baris Kunjungan dan membangun ulang cache bulanan. Gunakan setelah mengubah/menghapus baris historis atau memindahkan tanggal kunjungan. Proses dapat memerlukan waktu lebih lama. Lanjutkan?',
+    ui.ButtonSet.YES_NO
+  );
+  if (choice !== ui.Button.YES) return;
+
+  const result = syncSourceToJsonCacheAdmin_(true);
+  ui.alert(
+    'FULL REBUILD SELESAI\n\n' +
+    'Baris diperiksa: ' + result.rowsScanned + '\n' +
+    'Record valid: ' + result.validRecordsRead + '\n' +
+    'Bulan dibangun ulang: ' + result.monthFilesUpdated + '\n' +
+    'Cache record: ' + result.cacheRecordCount + '\n' +
+    'Selesai: ' + result.lastSyncedAt
+  );
 }
 
 /** User-facing stop action. */
