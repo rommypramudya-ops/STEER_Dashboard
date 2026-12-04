@@ -519,13 +519,6 @@ function CG_loadCache_() {
   return cache;
 }
 
-function CG_saveCacheEntry_(key, query, result) {
-  CG_getCacheSheet_().appendRow([
-    key, query, result.status, result.lat || '', result.lng || '',
-    result.formatted || '', result.error || '', new Date()
-  ]);
-}
-
 function CG_columnLetter_(column) {
   let value = column;
   let letter = '';
