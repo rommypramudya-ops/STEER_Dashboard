@@ -63,7 +63,7 @@ Confirm the warning to perform a full source rebuild. This action is separate fr
 
 ATOMIC JSON CACHE GENERATIONS
 -----------------------------
-Cache publication uses immutable generation files. Each sync writes new monthly shards, customer-history shards and snapshots without overwriting files referenced by the currently published manifest. The candidate manifest is written as a new immutable file, read back and verified, then published by updating the Script Properties pointer CV_MANIFEST_FILE_ID. The Script Cache is warmed only after that pointer update succeeds.
+Cache publication uses immutable generation files. Each sync writes new monthly shards, customer-history shards and snapshots without overwriting files referenced by the currently published manifest. The candidate manifest is written as a new immutable file, read back and verified, then published by updating the Script Properties pointer CV_MANIFEST_FILE_ID. The Script Cache is warmed only after that pointer update succeeds. A no-change refresh does not create a new manifest generation.
 
 If a shard write, snapshot write, manifest verification or pointer update fails before publication, the previous manifest pointer and its referenced files remain intact. The incomplete candidate files are not used by dashboard readers. The original manifest.json is still supported as a one-time migration fallback when no pointer exists.
 
