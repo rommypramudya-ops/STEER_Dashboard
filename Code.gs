@@ -1591,6 +1591,7 @@ function syncSourceToJsonCache_(forceFull) {
 
   // Persist a compact customer-master snapshot so dashboard requests never need
   // to reopen and scan the source master sheet for coverage calculations.
+  let customerDirectorySnapshotChanged = false;
   if (!manifest.customerDirectorySnapshot ||
       manifest.customerDirectorySnapshot.signature !== context.customerDirectorySignature ||
       Number(manifest.customerDirectorySnapshot.entryCount || 0) !== context.customerDirectoryEntries.length ||
@@ -1602,18 +1603,31 @@ function syncSourceToJsonCache_(forceFull) {
       context.customerDirectoryTotal,
       generationId
     );
+    customerDirectorySnapshotChanged = true;
   }
 
   // Build one compact all-time map index after source changes. The dashboard's
   // default ALL filter then reads one Drive JSON file instead of every month shard.
+  let allTimeMapSnapshotChanged = false;
   if (fullBuild || updatedMonths.length || !manifest.allTimeMapSnapshot || !manifest.allTimeMapSnapshot.fileId) {
     manifest.allTimeMapSnapshot = writeAllTimeMapSnapshot_(folder, manifest, generationId);
+    allTimeMapSnapshotChanged = true;
   }
 
-  manifest.generationId = generationId;
-  saveCacheManifest_(folder, manifest, generationId);
+  const syncMode = fullBuild ? 'FULL_BUILD' : (rowsScanned ? 'INCREMENTAL' : 'NO_CHANGE');
+  const shouldPublishGeneration = fullBuild || rowsScanned > 0 ||
+    customerDirectorySnapshotChanged || allTimeMapSnapshotChanged;
+  if (shouldPublishGeneration) {
+    manifest.generationId = generationId;
+    saveCacheManifest_(folder, manifest, generationId);
+  } else {
+    // A no-change refresh must not create another immutable manifest file.
+    // Keep the last successful data-sync timestamp as the published value.
+    manifest.lastSyncedAt = oldManifest.lastSyncedAt;
+    manifest.lastSyncMode = oldManifest.lastSyncMode;
+  }
   return {
-    mode: manifest.lastSyncMode,
+    mode: syncMode,
     rowsScanned: rowsScanned,
     validRecordsRead: recordsRead,
     duplicateRowsSkipped: duplicatesSkipped,
