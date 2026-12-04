@@ -280,6 +280,20 @@ if (backend) {
     pass('Map customer matching uses indexed lookup instead of nested full scan');
   }
 
+  const mergeStart = backend.indexOf('function mergeMapShardPayloads_(payloads)');
+  const mergeEnd = backend.indexOf('\\nfunction ', mergeStart + 10);
+  const mergeHelper = mergeStart >= 0 && mergeEnd >= 0
+    ? backend.slice(mergeStart, mergeEnd)
+    : '';
+  if (!mergeHelper.includes('if (validPayloads.length === 1)') ||
+      !mergeHelper.includes('customers: customers') ||
+      mergeHelper.includes('markers.push') ||
+      mergeHelper.includes('markers: markers')) {
+    fail('Single-shard map merge fast path', 'Single monthly/all-time map shards should be reused directly without cloning customers or building an unused marker collection.');
+  } else {
+    pass('Single-shard map merge reuses cached customers and skips unused marker construction');
+  }
+
   if (!backend.includes("if (message.indexOf('Data pelanggan tidak ditemukan:') !== 0) throw error;")) {
     fail('Customer profile error propagation', 'Unexpected Drive/cache errors must not be silently treated as an unvisited customer.');
   } else {
