@@ -370,6 +370,86 @@ if (backend && geocoder) {
     pass('Incremental refresh and confirmation-gated full rebuild menu actions');
   }
 
+  const syncWriter = functionSource(backend, 'syncSourceToJsonCache_');
+  const jsonWriter = functionSource(backend, 'writeFunctionJson_');
+  const monthWriter = functionSource(backend, 'writeMonthCache_');
+  const manifestReader = functionSource(backend, 'readCacheManifest_');
+  const manifestWriter = functionSource(backend, 'saveCacheManifest_');
+  const mapSnapshotWriter = functionSource(backend, 'writeAllTimeMapSnapshot_');
+  const directorySnapshotWriter = functionSource(backend, 'writeCustomerDirectorySnapshot_');
+  const pointerPublishIndex = manifestWriter.indexOf("setProperty('CV_MANIFEST_FILE_ID'");
+  if (!syncWriter.includes('const generationId = Utilities.getUuid()') ||
+      !syncWriter.includes('saveCacheManifest_(folder, manifest, generationId)') ||
+      !jsonWriter.includes('folder.createFile(immutableName') ||
+      jsonWriter.includes('file.setContent(') ||
+      !monthWriter.includes('generationId') ||
+      monthWriter.includes('setTrashed(true)') ||
+      !manifestReader.includes("getProperty('CV_MANIFEST_FILE_ID')") ||
+      manifestReader.indexOf("getProperty('CV_MANIFEST_FILE_ID')") > manifestReader.indexOf("getFilesByName('manifest.json')") ||
+      !manifestWriter.includes('candidate.getBlob().getDataAsString') ||
+      !manifestWriter.includes('verified.generationId !== id') ||
+      pointerPublishIndex < 0 ||
+      pointerPublishIndex < manifestWriter.indexOf('JSON.parse(persisted)') ||
+      !mapSnapshotWriter.includes('folder.createFile(fileName') ||
+      mapSnapshotWriter.includes('file.setContent(') ||
+      !directorySnapshotWriter.includes('folder.createFile(fileName') ||
+      directorySnapshotWriter.includes('file.setContent(')) {
+    fail('Atomic immutable JSON generation', 'Cache shards and snapshots must be immutable; publish only after manifest verification through one Script Properties pointer, retaining the previous generation.');
+  } else {
+    pass('Atomic immutable JSON generation and verified manifest pointer publication');
+  }
+
+  try {
+    const sandbox = {
+      CV_CONFIG: { CACHE_SCHEMA_VERSION: 2 },
+      getSystemFolder_: () => ({
+        createFile: (name, content) => ({
+          getId: () => 'manifest-new-id',
+          getBlob: () => ({ getDataAsString: () => content }),
+          setTrashed: () => {}
+        })
+      }),
+      PropertiesService: {
+        getScriptProperties: () => ({
+          setProperty: (key, value) => { sandbox.pointer = value; }
+        })
+      },
+      CacheService: {
+        getScriptCache: () => ({
+          put: () => { sandbox.cacheWarmed = true; },
+          remove: () => { sandbox.cacheWarmed = true; }
+        })
+      },
+      Utilities: { newBlob: (value) => ({ getBytes: () => Array.from(String(value)).map((x) => x.charCodeAt(0)) }) }
+    };
+    vm.runInNewContext(manifestWriter, sandbox, { timeout: 5000, filename: 'Code.gs:manifest-runtime-test' });
+    sandbox.saveCacheManifest_({}, { schemaVersion: 2, lastSyncedAt: 'test' }, 'generation-test');
+    assert.equal(sandbox.pointer, 'manifest-new-id');
+    assert.equal(sandbox.cacheWarmed, true);
+    pass('Manifest publication runtime: verified candidate then pointer swap');
+
+    const failingSandbox = {
+      CV_CONFIG: { CACHE_SCHEMA_VERSION: 2 },
+      getSystemFolder_: () => ({
+        createFile: (name, content) => ({
+          getId: () => 'unpublished-candidate',
+          getBlob: () => ({ getDataAsString: () => content }),
+          setTrashed: () => {}
+        })
+      }),
+      PropertiesService: {
+        getScriptProperties: () => ({ setProperty: () => { throw new Error('simulated pointer failure'); } })
+      },
+      CacheService: { getScriptCache: () => ({ put: () => { throw new Error('cache must not warm'); }, remove: () => {} }) },
+      Utilities: { newBlob: (value) => ({ getBytes: () => Array.from(String(value)).map((x) => x.charCodeAt(0)) }) }
+    };
+    vm.runInNewContext(manifestWriter, failingSandbox, { timeout: 5000, filename: 'Code.gs:manifest-failure-test' });
+    assert.throws(() => failingSandbox.saveCacheManifest_({}, { schemaVersion: 2 }, 'generation-fail'), /simulated pointer failure/);
+    pass('Manifest publication failure leaves previous pointer untouched');
+  } catch (error) {
+    fail('Atomic manifest publication runtime', error);
+  }
+
   const geocoderBatchWriter = functionSource(geocoder, 'CG_writeBatchResults_');
   if (!geocoder.includes('LockService.getScriptLock()') ||
       geocoder.includes('LockService.getDocumentLock()') ||
