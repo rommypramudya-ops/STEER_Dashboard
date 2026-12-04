@@ -543,6 +543,25 @@ if (backend && html) {
   if (missing.length) fail('Dashboard API contract', 'Missing backend/UI endpoint(s): ' + missing.join(', '));
   else pass('Dashboard API endpoint contract');
 
+  const requiredUiCopy = [
+    'Credit Intelligence Center · Customer Visit Monitoring',
+    'Total kunjungan yang ditangani oleh Team CC Unit, tidak termasuk pelanggan yang ditangani oleh Task Force.',
+    'Pelanggan · ',
+    'Active:',
+    'Bad Debt:',
+    'Pelanggan yang masih bertransaksi.',
+    'Pelanggan yang tidak melakukan pengambilan dan sudah masuk &gt;90 hari'
+  ];
+  const missingUiCopy = requiredUiCopy.filter((value) => !html.includes(value));
+  if (missingUiCopy.length ||
+      html.includes('Credit Intelligence Center · Customer Visit Intelligence') ||
+      html.includes('customer master ber-GPS') ||
+      html.includes('Total Customer master')) {
+    fail('Dashboard Indonesian terminology and KPI explanations', 'Missing required copy or obsolete Customer wording remains: ' + missingUiCopy.join(', '));
+  } else {
+    pass('Dashboard subtitle, KPI scope, Pelanggan terminology and Active / Bad Debt definitions');
+  }
+
   const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
   const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
   if (duplicates.length) fail('HTML element IDs', 'Duplicate IDs: ' + duplicates.join(', '));
