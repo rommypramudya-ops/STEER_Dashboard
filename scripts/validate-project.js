@@ -414,6 +414,31 @@ if (backend && geocoder) {
     assert.deepEqual(JSON.parse(JSON.stringify(longitudeWrite.values)), [[106.2], [107], ['']]);
     assert.deepEqual(JSON.parse(JSON.stringify(statusWrite.values)), [['OK'], ['KEEP'], ['NOT_FOUND']]);
     if (writes.length !== 7) throw new Error('Expected seven batched column writes, got ' + writes.length);
+
+    const sparseWrites = [];
+    const sparseSheet = {
+      getRange: (row, column, rowCount, columnCount) => ({
+        setValues: (values) => sparseWrites.push({ row, column, rowCount, columnCount, values })
+      })
+    };
+    const sparseOriginal = Array.from({ length: 99 }, (_, index) => [
+      'C' + index, '', '', '', '', '', '', '', '', ''
+    ]);
+    geocoderSandbox.CG_writeBatchResults_(
+      sparseSheet,
+      { latitude: 2, longitude: 5, status: 6, sourceAddress: 7, formatted: 8, updated: 9, error: 10 },
+      [
+        { rowNumber: 2, query: 'far-query-a', result: { status: 'OK', lat: -6.1, lng: 106.1, formatted: 'A', error: '' } },
+        { rowNumber: 100, query: 'far-query-b', result: { status: 'OK', lat: -6.3, lng: 106.3, formatted: 'B', error: '' } }
+      ],
+      sparseOriginal,
+      2
+    );
+    if (sparseWrites.length !== 14 ||
+        sparseWrites.some((item) => item.rowCount !== 1 || (item.row !== 2 && item.row !== 100))) {
+      throw new Error('Sparse geocoder results must write separate small ranges, not the gap between rows.');
+    }
+    pass('Geocoder batch writer bounds sparse row ranges');
     pass('Geocoder batch writer preserves skipped rows and supports non-adjacent coordinate columns');
   } catch (error) {
     fail('Geocoder batch writer runtime', error);
