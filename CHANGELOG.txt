@@ -1,3 +1,11 @@
+2026-12-04 – Dashboard terminology and atomic JSON cache generations
+- Updated dashboard subtitle to Credit Intelligence Center · Customer Visit Monitoring.
+- Replaced user-facing Customer wording with Pelanggan, clarified the Total Kunjungan KPI scope, and added Active / Bad Debt definitions below the customer-status chart.
+- JSON cache writers now create immutable generation-specific monthly shards and snapshots instead of overwriting files referenced by the active manifest.
+- The candidate manifest is read back and verified before a single Script Properties pointer update publishes the new generation. Old files remain intact if a write or publication step fails.
+- Added regression checks for immutable writes, pointer publication order and simulated pointer-update failure.
+- Automatic old-generation cleanup remains disabled until a bounded retention-based garbage collector is designed and tested.
+
 2026-12-04 – Geocoder Batch I/O and Cache Maintenance Controls
 - Customer Geocoder now reads typed and display values once, batches latitude/longitude plus metadata writes by column, and appends new geocoder cache entries in one setValues call per batch.
 - Geocoder coordinate writes no longer assume LATITUDE and LONGITUDE columns are adjacent; existing sheets with separated columns are handled safely.
