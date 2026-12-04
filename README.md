@@ -100,3 +100,10 @@ The deployment workflow is a technical scaffold. Do not run it until the Script 
 ## Detailed documentation
 
 See [README.txt](README.txt) and [CHANGELOG.txt](CHANGELOG.txt) for the detailed implementation notes, JSON partition structure, incremental refresh behavior, GPS rules, receivable formatting and dashboard interaction rules.
+
+
+## Atomic JSON cache publication
+
+Cache updates use immutable generation files. Monthly shards, customer-history files, the all-time map snapshot and the customer-directory snapshot are written as new files; files referenced by the active manifest are never overwritten in place. The new manifest is written separately, read back and verified, then made active by a single CV_MANIFEST_FILE_ID Script Properties pointer update. Script Cache is refreshed only after publication succeeds. The original manifest.json remains a migration fallback for existing installations.
+
+If generation writing or manifest publication fails, the previous pointer and its referenced JSON files remain intact. Old-generation and incomplete candidate files are currently retained intentionally; automatic cleanup is disabled. Drive storage will therefore grow until a separately tested, bounded garbage-collection process with a safe retention window is introduced. Do not manually delete cache JSON files.
