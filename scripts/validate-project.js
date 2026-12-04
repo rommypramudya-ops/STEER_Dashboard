@@ -354,6 +354,22 @@ if (backend && geocoder) {
     pass('Dashboard maintenance actions require spreadsheet UI context and scheduled trigger identity');
   }
 
+  const cacheMaintenanceUi = ['refreshDashboardDataFromMenu', 'CV_rebuildJsonCacheFromMenu'];
+  const cacheMaintenanceFailures = cacheMaintenanceUi.filter((name) => {
+    const body = functionSource(backend, name);
+    return !body || body.indexOf('SpreadsheetApp.getUi()') < 0 ||
+      body.indexOf('SpreadsheetApp.getUi()') > body.indexOf('syncSourceToJsonCacheAdmin_(');
+  });
+  if (cacheMaintenanceFailures.length ||
+      !backend.includes("addItem('Refresh data dashboard', 'refreshDashboardDataFromMenu')") ||
+      !backend.includes("addItem('Rebuild JSON cache penuh (koreksi historis)', 'CV_rebuildJsonCacheFromMenu')") ||
+      !backend.includes('ui.ButtonSet.YES_NO') ||
+      !backend.includes('syncSourceToJsonCacheAdmin_(true)')) {
+    fail('Manual cache maintenance controls', 'Spreadsheet menu must expose incremental refresh and a confirmation-gated full rebuild for historical source corrections.');
+  } else {
+    pass('Incremental refresh and confirmation-gated full rebuild menu actions');
+  }
+
   const geocoderBatchWriter = functionSource(geocoder, 'CG_writeBatchResults_');
   if (!geocoder.includes('LockService.getScriptLock()') ||
       geocoder.includes('LockService.getDocumentLock()') ||
@@ -365,6 +381,42 @@ if (backend && geocoder) {
     fail('Geocoder concurrency and I/O contract', 'Geocoder must share the dashboard lock, batch coordinate/metadata writes, batch cache appends and avoid a second full-sheet scan.');
   } else {
     pass('Geocoder serialization, batched row writes/cache appends and single-scan processing');
+  }
+
+  try {
+    const geocoderSandbox = {};
+    vm.runInNewContext(geocoder, geocoderSandbox, { timeout: 5000, filename: 'CustomerGeocoder.gs:runtime-tests' });
+    const writes = [];
+    const fakeSheet = {
+      getRange: (row, column, rowCount, columnCount) => ({
+        setValues: (values) => writes.push({ row, column, rowCount, columnCount, values })
+      })
+    };
+    const originalValues = [
+      ['A', -6, 'x', 'y', 106, 'OLD', 'old-query', 'old-address', new Date(0), 'old-error'],
+      ['B', -7, 'x', 'y', 107, 'KEEP', 'keep-query', 'keep-address', new Date(1), 'keep-error'],
+      ['C', -8, 'x', 'y', 108, 'OLD', 'old-query-2', 'old-address-2', new Date(2), 'old-error-2']
+    ];
+    geocoderSandbox.CG_writeBatchResults_(
+      fakeSheet,
+      { latitude: 2, longitude: 5, status: 6, sourceAddress: 7, formatted: 8, updated: 9, error: 10 },
+      [
+        { rowNumber: 2, query: 'new-query-a', result: { status: 'OK', lat: -6.2, lng: 106.2, formatted: 'Address A', error: '' } },
+        { rowNumber: 4, query: 'new-query-b', result: { status: 'NOT_FOUND', lat: '', lng: '', formatted: '', error: 'Not found' } }
+      ],
+      originalValues,
+      2
+    );
+    const latitudeWrite = writes.find((item) => item.column === 2);
+    const longitudeWrite = writes.find((item) => item.column === 5);
+    const statusWrite = writes.find((item) => item.column === 6);
+    assert.deepEqual(JSON.parse(JSON.stringify(latitudeWrite.values)), [[-6.2], [-7], ['']]);
+    assert.deepEqual(JSON.parse(JSON.stringify(longitudeWrite.values)), [[106.2], [107], ['']]);
+    assert.deepEqual(JSON.parse(JSON.stringify(statusWrite.values)), [['OK'], ['KEEP'], ['NOT_FOUND']]);
+    if (writes.length !== 7) throw new Error('Expected seven batched column writes, got ' + writes.length);
+    pass('Geocoder batch writer preserves skipped rows and supports non-adjacent coordinate columns');
+  } catch (error) {
+    fail('Geocoder batch writer runtime', error);
   }
 }
 
