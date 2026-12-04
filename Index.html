@@ -2812,7 +2812,7 @@
             '<div class="coverage-donut-center"><strong>' + totalPercent.toFixed(1) + '%</strong><span>Coverage</span></div>' +
           '</div>' +
           '<div class="coverage-overview-stats">' +
-            '<div class="coverage-total-count">' + formatNumber(visitedTotal) + '<span> / ' + formatNumber(masterTotal) + ' customer</span></div>' +
+            '<div class="coverage-total-count">' + formatNumber(visitedTotal) + '<span> / ' + formatNumber(masterTotal) + ' pelanggan</span></div>' +
             '<div class="coverage-stat-line"><i class="coverage-stat-dot visited"></i><span>Sudah dikunjungi</span><strong>' + formatNumber(visitedTotal) + '</strong></div>' +
             '<div class="coverage-stat-line"><i class="coverage-stat-dot remaining"></i><span>Belum dikunjungi</span><strong>' + formatNumber(remainingTotal) + '</strong></div>' +
           '</div>' +
@@ -2983,7 +2983,7 @@
       html += profileCell('Pengakuan', c.acknowledgement);
       html += profileCell('Nilai Piutang', formatAmount(c.receivable));
       html += profileCell('Kunjungan Terakhir', c.latestVisitDate);
-      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master customer</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
+      html += '<div class="profile-cell" style="grid-column:1/-1"><label>Alamat pada master pelanggan</label><div>' + escapeHtml(c.masterAddress || '-') + '</div></div>';
       if (c.masterCoordinates) html += '<div class="profile-cell" style="grid-column:1/-1"><label>Koordinat Master Pelanggan (referensi)</label><div>' + Number(c.masterCoordinates.lat).toFixed(6) + ', ' + Number(c.masterCoordinates.lng).toFixed(6) + '</div></div>';
       html += '<div class="profile-cell" style="grid-column:1/-1"><label>' + (data.unvisited ? 'Alamat Master Pelanggan' : 'Alamat kunjungan terakhir') + '</label><div>' + escapeHtml(address || '-') + '</div></div>';
       if (data.unvisited) {
@@ -3270,10 +3270,10 @@
       const monthLabel = month === 'ALL'
         ? 'Semua bulan'
         : (document.getElementById('mapMonthFilter').selectedOptions[0].textContent || month);
-      document.getElementById('summaryCustomerModalTitle').textContent = 'Customer dengan Kunjungan GPS Tidak Valid';
-      document.getElementById('summaryCustomerModalSubtitle').textContent = monthLabel + ' · Memuat daftar customer...';
+      document.getElementById('summaryCustomerModalTitle').textContent = 'Pelanggan dengan Kunjungan GPS Tidak Valid';
+      document.getElementById('summaryCustomerModalSubtitle').textContent = monthLabel + ' · Memuat daftar pelanggan...';
       document.getElementById('summaryCustomerSearch').value = '';
-      document.getElementById('summaryCustomerModalList').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat daftar customer...</div>';
+      document.getElementById('summaryCustomerModalList').innerHTML = '<div class="customer-modal-empty"><span class="spinner"></span> Memuat daftar pelanggan...</div>';
       document.getElementById('summaryCustomerModal').classList.add('show');
       document.getElementById('summaryCustomerSearch').focus();
       google.script.run
@@ -3282,12 +3282,12 @@
           summaryCustomerRows = data && data.customers ? data.customers : [];
           document.getElementById('summaryCustomerModalSubtitle').textContent =
             formatNumber((data && data.totalInvalidGpsVisits) || 0) + ' kunjungan GPS tidak valid · ' +
-            formatNumber((data && data.uniqueCustomers) || 0) + ' customer unik · ' + monthLabel;
+            formatNumber((data && data.uniqueCustomers) || 0) + ' pelanggan unik · ' + monthLabel;
           filterSummaryCustomerList();
         })
         .withFailureHandler(function (error) {
           if (request !== summaryCustomerRequest) return;
-          document.getElementById('summaryCustomerModalSubtitle').textContent = 'Tidak dapat memuat daftar customer';
+          document.getElementById('summaryCustomerModalSubtitle').textContent = 'Tidak dapat memuat daftar pelanggan';
           document.getElementById('summaryCustomerModalList').innerHTML =
             '<div class="customer-modal-empty">Gagal memuat daftar: ' +
             escapeHtml(error && error.message ? error.message : String(error)) + '</div>';
