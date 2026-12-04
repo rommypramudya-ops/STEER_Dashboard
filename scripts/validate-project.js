@@ -245,13 +245,15 @@ if (backend) {
     : '';
   if (!backend.includes("const cacheKey = 'cv_manifest_v' + CV_CONFIG.CACHE_SCHEMA_VERSION;") ||
       !backend.includes('const cached = cache.get(cacheKey)') ||
-      !backend.includes('cache.put(cacheKey, content, 300)') ||
+      !backend.includes('cache.put(cacheKey, cacheContent, 300)') ||
       !backend.includes('cache.remove(cacheKey)') ||
+      !backend.includes('envelope.fileId === manifestFileId') ||
+      !backend.includes('envelope.legacy === true') ||
       !manifestSave ||
-      manifestSave.indexOf('file.setContent(content);') > manifestSave.indexOf('cache.put(cacheKey, content, 300)')) {
-    fail('Manifest hot-path cache', 'Manifest reads should use a bounded Script Cache with Drive fallback, and writes must update cache only after Drive persistence.');
+      manifestSave.indexOf("setProperty('CV_MANIFEST_FILE_ID'") > manifestSave.indexOf('cache.put(cacheKey, cacheContent, 300)')) {
+    fail('Manifest hot-path cache', 'Manifest cache must be bounded, tied to the current published pointer, and warmed only after pointer publication.');
   } else {
-    pass('Manifest hot-path cache with Drive fallback and post-persistence invalidation');
+    pass('Manifest hot-path cache is pointer-aware with Drive fallback');
   }
 
   const refreshStart = backend.indexOf('function refreshDashboardData(filters)');
