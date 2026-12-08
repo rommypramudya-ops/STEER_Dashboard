@@ -1,63 +1,73 @@
-name: Push STEER Dashboard source to Apps Script
+name: Validated Apps Script source sync
 
 on:
-  workflow_dispatch:
-    inputs:
-      confirm_push:
-        description: "Confirm that this reviewed commit may replace the Apps Script project source. This workflow does not deploy the Web App."
-        required: true
-        type: boolean
-        default: false
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
-jobs:
-  push:
-    name: Manual Apps Script source push
-    if: ${{ inputs.confirm_push == true }}
-    runs-on: ubuntu-latest
+concurrency:
+  group: gas-sync-${{ github.repository }}
+  cancel-in-progress: false
 
+jobs:
+  validate:
+    name: Validate STEER Apps Script project
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout reviewed source
+      - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           package-manager-cache: false
-
-      - name: Validate before push
+      - name: Run STEER project regression and contract validation
         run: npm run validate
 
-      - name: Install clasp
+  sync-source:
+    name: Push validated source to Apps Script
+    needs: validate
+    if: github.event_name == 'push' && vars.GAS_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install pinned clasp
         run: npm install --global @google/clasp@3.4.1
-
-      - name: Write temporary clasp credentials
+      - name: Configure temporary Apps Script credentials
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           CLASP_JSON: ${{ secrets.CLASP_JSON }}
+          GAS_EXPECTED_SCRIPT_ID: ${{ vars.GAS_EXPECTED_SCRIPT_ID }}
+        shell: bash
         run: |
-          if [ -z "$CLASPRC_JSON" ]; then
-            echo "::error::Missing repository secret CLASPRC_JSON."
-            exit 1
-          fi
-          if [ -z "$CLASP_JSON" ]; then
-            echo "::error::Missing repository secret CLASP_JSON."
-            exit 1
-          fi
+          set -euo pipefail
+          test -n "$CLASPRC_JSON" || { echo "::error::Missing secret CLASPRC_JSON"; exit 1; }
+          test -n "$CLASP_JSON" || { echo "::error::Missing secret CLASP_JSON"; exit 1; }
+          test -n "$GAS_EXPECTED_SCRIPT_ID" || { echo "::error::Missing repository variable GAS_EXPECTED_SCRIPT_ID"; exit 1; }
           umask 077
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
           printf '%s' "$CLASP_JSON" > .clasp.json
-          node -e "const c=require('./.clasp.json'); if(!c.scriptId) process.exit(1);"
-
-      - name: Push Apps Script source only
+          node -e "const c=require('./.clasp.json'); if (!c.scriptId || c.scriptId !== process.env.GAS_EXPECTED_SCRIPT_ID) { console.error('CLASP_JSON scriptId does not match GAS_EXPECTED_SCRIPT_ID'); process.exit(1); }"
+      - name: Push Apps Script source
         run: clasp push --force
-
       - name: Remove temporary credentials
         if: always()
+        shell: bash
         run: |
           rm -f "$HOME/.clasprc.json" .clasp.json
