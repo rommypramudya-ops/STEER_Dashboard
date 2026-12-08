@@ -1,0 +1,75 @@
+name: Apps Script Read-Only Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gas-preflight-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check credentials and Apps Script access (read-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Validate required configuration without exposing values
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_JSON: ${{ secrets.CLASP_JSON }}
+          GAS_EXPECTED_SCRIPT_ID: ${{ vars.GAS_EXPECTED_SCRIPT_ID }}
+          GAS_SYNC_ENABLED: ${{ vars.GAS_SYNC_ENABLED }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLASPRC_JSON" || { echo "::error::Missing repository secret: CLASPRC_JSON"; exit 1; }
+          test -n "$CLASP_JSON" || { echo "::error::Missing repository secret: CLASP_JSON"; exit 1; }
+          test -n "$GAS_EXPECTED_SCRIPT_ID" || { echo "::error::Missing repository variable: GAS_EXPECTED_SCRIPT_ID"; exit 1; }
+          test "$GAS_SYNC_ENABLED" = "false" || { echo "::error::GAS_SYNC_ENABLED must remain false during preflight"; exit 1; }
+          node <<'NODE'
+          const auth = JSON.parse(process.env.CLASPRC_JSON);
+          const clasp = JSON.parse(process.env.CLASP_JSON);
+          if (!auth || typeof auth !== 'object' || Array.isArray(auth)) {
+            throw new Error('CLASPRC_JSON must contain a JSON object.');
+          }
+          if (!clasp || typeof clasp !== 'object' || Array.isArray(clasp)) {
+            throw new Error('CLASP_JSON must contain a JSON object.');
+          }
+          if (typeof clasp.scriptId !== 'string' || !clasp.scriptId.trim()) {
+            throw new Error('CLASP_JSON must contain a non-empty scriptId.');
+          }
+          if (clasp.scriptId !== process.env.GAS_EXPECTED_SCRIPT_ID) {
+            throw new Error('CLASP_JSON scriptId does not match GAS_EXPECTED_SCRIPT_ID.');
+          }
+          console.log('PASS: both secrets are present and valid JSON.');
+          console.log('PASS: repository Script ID configuration matches.');
+          console.log('PASS: GAS_SYNC_ENABLED is false.');
+          NODE
+
+      - name: Install pinned clasp
+        run: npm install --global @google/clasp@3.4.1
+
+      - name: Verify Google authentication and target project access (read-only)
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_JSON: ${{ secrets.CLASP_JSON }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmpdir="$(mktemp -d)"
+          cleanup() {
+            rm -f "$HOME/.clasprc.json" "$tmpdir/.clasp.json"
+            rm -rf "$tmpdir"
+          }
+          trap cleanup EXIT
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          printf '%s' "$CLASP_JSON" > "$tmpdir/.clasp.json"
+          cd "$tmpdir"
+          clasp pull
+          test -s appsscript.json || { echo "::error::Apps Script read completed but appsscript.json was not downloaded."; exit 1; }
+          echo "PASS: Google authentication and read access to the configured Apps Script project."
+          echo "PASS: no remote files were modified; no clasp push or deployment was executed."
