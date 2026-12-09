@@ -68,7 +68,7 @@ jobs:
           const { execFileSync } = require('node:child_process');
           const remoteRoot = process.env.SNAPSHOT_DIR;
           const repoRoot = process.cwd();
-          const isSource = (p) => /\\.(gs|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
+          const isSource = (p) => /\.(gs|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
           function walk(root, rel = '') {
             const out = [];
             for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
