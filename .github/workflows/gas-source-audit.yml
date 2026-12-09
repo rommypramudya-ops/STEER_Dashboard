@@ -68,7 +68,7 @@ jobs:
           const { execFileSync } = require('node:child_process');
           const remoteRoot = process.env.SNAPSHOT_DIR;
           const repoRoot = process.cwd();
-          const isSource = (p) => /\.(gs|js|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
+          const isSource = (p) => path.dirname(p) === '.' && (/\.(gs|js|html)$/i.test(p) || path.basename(p) === 'appsscript.json');
           const logical = (p) => p.replace(/\.(gs|js)$/i, '.server.js');
           function walk(root, rel = '') {
             const out = [];
@@ -86,7 +86,7 @@ jobs:
           const remoteMap = toMap(remoteFiles);
           const repoMap = toMap(tracked);
           const keys = [...new Set([...remoteMap.keys(), ...repoMap.keys()])].sort();
-          const normalize = (b) => b.toString('utf8').replace(/\r\n/g, '\n');
+          const normalize = (b) => b.toString('utf8').replace(/\r\n/g, '\n').replace(/\n+$/, '');
           const hash = (root, file) => crypto.createHash('sha256').update(normalize(fs.readFileSync(path.join(root, file)))).digest('hex');
           const rows = [];
           const counts = { MATCH: 0, DIFFERENT: 0, DRIVE_ONLY: 0, GITHUB_ONLY: 0 };
