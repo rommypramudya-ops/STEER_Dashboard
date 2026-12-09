@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: gas-source-audit-${{ github.repository }}
@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          persist-credentials: false
+          persist-credentials: true
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -68,7 +68,8 @@ jobs:
           const { execFileSync } = require('node:child_process');
           const remoteRoot = process.env.SNAPSHOT_DIR;
           const repoRoot = process.cwd();
-          const isSource = (p) => /\.(gs|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
+          const isSource = (p) => /\.(gs|js|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
+          const logical = (p) => p.replace(/\.(gs|js)$/i, '.server.js');
           function walk(root, rel = '') {
             const out = [];
             for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -81,45 +82,58 @@ jobs:
           const remoteFiles = walk(remoteRoot);
           const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
             .split('\0').filter(Boolean).filter(isSource);
-          const remoteSet = new Set(remoteFiles);
-          const repoSet = new Set(tracked);
-          const all = [...new Set([...remoteFiles, ...tracked])].sort();
-          const hash = (root, file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
+          const toMap = (files) => new Map(files.map(f => [logical(f), f]));
+          const remoteMap = toMap(remoteFiles);
+          const repoMap = toMap(tracked);
+          const keys = [...new Set([...remoteMap.keys(), ...repoMap.keys()])].sort();
+          const normalize = (b) => b.toString('utf8').replace(/\r\n/g, '\n');
+          const hash = (root, file) => crypto.createHash('sha256').update(normalize(fs.readFileSync(path.join(root, file)))).digest('hex');
           const rows = [];
           const counts = { MATCH: 0, DIFFERENT: 0, DRIVE_ONLY: 0, GITHUB_ONLY: 0 };
-          for (const file of all) {
+          for (const key of keys) {
+            const driveFile = remoteMap.get(key);
+            const githubFile = repoMap.get(key);
             let status;
-            if (!repoSet.has(file)) status = 'DRIVE_ONLY';
-            else if (!remoteSet.has(file)) status = 'GITHUB_ONLY';
-            else status = hash(remoteRoot, file) === hash(repoRoot, file) ? 'MATCH' : 'DIFFERENT';
+            if (driveFile && !githubFile) status = 'DRIVE_ONLY';
+            else if (!driveFile && githubFile) status = 'GITHUB_ONLY';
+            else status = hash(remoteRoot, driveFile) === hash(repoRoot, githubFile) ? 'MATCH' : 'DIFFERENT';
             counts[status]++;
-            rows.push(status + '\t' + file);
+            rows.push([status, driveFile || '-', githubFile || '-'].join('\t'));
           }
           const report = [
             'Repository: ' + process.env.GITHUB_REPOSITORY,
             'GitHub ref: main',
             'Apps Script source: read-only clasp pull',
+            'Server-side .gs and .js extensions are treated as equivalent logical source names.',
             '',
             ...Object.entries(counts).map(([k,v]) => k + ': ' + v),
             '',
+            'STATUS\tDRIVE_FILE\tGITHUB_FILE',
             ...rows
           ].join('\n') + '\n';
           fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'drive-source-audit-report.txt'), report);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Drive → GitHub source audit\n\n' +
             Object.entries(counts).map(([k,v]) => '- **' + k + '**: ' + v).join('\n') +
-            '\n\nFull file list is in the short-retention audit artifact.\n');
+            '\n\nThe full pulled source snapshot is committed to a separate audit branch, not main.\n');
           console.log(report);
           NODE
 
-      - name: Upload temporary source snapshot and report
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: drive-source-audit
-          path: |
-            ${{ steps.pull.outputs.snapshot_dir }}/
-            ${{ runner.temp }}/drive-source-audit-report.txt
-          if-no-files-found: error
-          retention-days: 1
+      - name: Publish read-only Drive snapshot to isolated audit branch
+        env:
+          SNAPSHOT_DIR: ${{ steps.pull.outputs.snapshot_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          snapshot_branch="ziro/drive-source-snapshot-${GITHUB_RUN_ID}"
+          git switch --create "$snapshot_branch"
+          rm -rf _drive_source_snapshot
+          mkdir -p _drive_source_snapshot
+          cp -a "$SNAPSHOT_DIR"/. _drive_source_snapshot/
+          git add _drive_source_snapshot
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Audit snapshot: Apps Script Drive source for ${GITHUB_REPOSITORY}"
+          git push origin "$snapshot_branch"
+          echo "Snapshot branch created: $snapshot_branch"
 
       - name: Remove temporary Google credentials
         if: always()
