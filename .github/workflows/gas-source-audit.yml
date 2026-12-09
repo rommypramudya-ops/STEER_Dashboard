@@ -1,0 +1,128 @@
+name: Apps Script Drive-to-GitHub Source Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gas-source-audit-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Compare Apps Script source with GitHub main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout GitHub source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install pinned clasp
+        run: npm install --global @google/clasp@3.4.1
+
+      - name: Pull Apps Script source (read-only)
+        id: pull
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_JSON: ${{ secrets.CLASP_JSON }}
+          GAS_EXPECTED_SCRIPT_ID: ${{ vars.GAS_EXPECTED_SCRIPT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLASPRC_JSON" || { echo "::error::Missing secret CLASPRC_JSON"; exit 1; }
+          test -n "$CLASP_JSON" || { echo "::error::Missing secret CLASP_JSON"; exit 1; }
+          test -n "$GAS_EXPECTED_SCRIPT_ID" || { echo "::error::Missing variable GAS_EXPECTED_SCRIPT_ID"; exit 1; }
+          node -e "const c=JSON.parse(process.env.CLASP_JSON); if (!c.scriptId || c.scriptId !== process.env.GAS_EXPECTED_SCRIPT_ID) throw new Error('Script ID mismatch');"
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          snapshot="$(mktemp -d)"
+          printf '%s' "$CLASP_JSON" > "$snapshot/.clasp.json"
+          (cd "$snapshot" && clasp pull)
+          test -s "$snapshot/appsscript.json" || { echo "::error::Apps Script pull did not produce appsscript.json"; exit 1; }
+          rm -f "$snapshot/.clasp.json"
+          echo "snapshot_dir=$snapshot" >> "$GITHUB_OUTPUT"
+          echo "PASS: pulled Apps Script project files without modifying the remote project."
+
+      - name: Compare source file names and SHA-256 hashes
+        id: compare
+        env:
+          SNAPSHOT_DIR: ${{ steps.pull.outputs.snapshot_dir }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+          const { execFileSync } = require('node:child_process');
+          const remoteRoot = process.env.SNAPSHOT_DIR;
+          const repoRoot = process.cwd();
+          const isSource = (p) => /\\.(gs|html)$/i.test(p) || path.basename(p) === 'appsscript.json';
+          function walk(root, rel = '') {
+            const out = [];
+            for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+              const next = path.posix.join(rel, entry.name);
+              if (entry.isDirectory()) out.push(...walk(root, next));
+              else if (entry.isFile() && isSource(next)) out.push(next);
+            }
+            return out;
+          }
+          const remoteFiles = walk(remoteRoot);
+          const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+            .split('\0').filter(Boolean).filter(isSource);
+          const remoteSet = new Set(remoteFiles);
+          const repoSet = new Set(tracked);
+          const all = [...new Set([...remoteFiles, ...tracked])].sort();
+          const hash = (root, file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex');
+          const rows = [];
+          const counts = { MATCH: 0, DIFFERENT: 0, DRIVE_ONLY: 0, GITHUB_ONLY: 0 };
+          for (const file of all) {
+            let status;
+            if (!repoSet.has(file)) status = 'DRIVE_ONLY';
+            else if (!remoteSet.has(file)) status = 'GITHUB_ONLY';
+            else status = hash(remoteRoot, file) === hash(repoRoot, file) ? 'MATCH' : 'DIFFERENT';
+            counts[status]++;
+            rows.push(status + '\t' + file);
+          }
+          const report = [
+            'Repository: ' + process.env.GITHUB_REPOSITORY,
+            'GitHub ref: main',
+            'Apps Script source: read-only clasp pull',
+            '',
+            ...Object.entries(counts).map(([k,v]) => k + ': ' + v),
+            '',
+            ...rows
+          ].join('\n') + '\n';
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'drive-source-audit-report.txt'), report);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Drive → GitHub source audit\n\n' +
+            Object.entries(counts).map(([k,v]) => '- **' + k + '**: ' + v).join('\n') +
+            '\n\nFull file list is in the short-retention audit artifact.\n');
+          console.log(report);
+          NODE
+
+      - name: Upload temporary source snapshot and report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: drive-source-audit
+          path: |
+            ${{ steps.pull.outputs.snapshot_dir }}/
+            ${{ runner.temp }}/drive-source-audit-report.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Remove temporary Google credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$HOME/.clasprc.json"
