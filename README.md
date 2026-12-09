@@ -107,3 +107,12 @@ See [README.txt](README.txt) and [CHANGELOG.txt](CHANGELOG.txt) for the detailed
 Cache updates use immutable generation files. Monthly shards, customer-history files, the all-time map snapshot and the customer-directory snapshot are written as new files; files referenced by the active manifest are never overwritten in place. The new manifest is written separately, read back and verified, then made active by a single CV_MANIFEST_FILE_ID Script Properties pointer update. Script Cache is refreshed only after publication succeeds. A no-change refresh skips manifest creation entirely. The original manifest.json remains a migration fallback for existing installations. If the current cache does not yet carry atomicGenerationVersion=1, the next sync performs a one-time full rebuild so all active shards and snapshots are migrated into the immutable format.
 
 If generation writing or manifest publication fails, the previous pointer and its referenced JSON files remain intact. Old-generation and incomplete candidate files are currently retained intentionally; automatic cleanup is disabled. Drive storage will therefore grow until a separately tested, bounded garbage-collection process with a safe retention window is introduced. Do not manually delete cache JSON files.
+
+## GitHub Actions
+
+This repository uses automated validation on changes to `main`.
+
+- Apps Script source synchronization is controlled by the repository variable `GAS_SYNC_ENABLED`.
+- When enabled, a successful validation on a push to `main` permits the workflow to run `clasp push --force`.
+- Pull requests run validation only; they do not push source to Apps Script.
+- Web App deployments remain a separate, manually controlled process. GitHub Actions does not run `clasp deploy`.
