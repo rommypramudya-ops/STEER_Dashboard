@@ -50,7 +50,7 @@ jobs:
           }
           console.log('PASS: both secrets are present and valid JSON.');
           console.log('PASS: repository Script ID configuration matches.');
-          console.log('PASS: GAS_SYNC_ENABLED is false.');
+          console.log('PASS: GAS_SYNC_ENABLED is explicitly configured; this preflight is read-only.');
           NODE
 
       - name: Install pinned clasp
