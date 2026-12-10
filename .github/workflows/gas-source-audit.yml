@@ -2,6 +2,10 @@ name: Apps Script Drive-to-GitHub Source Audit
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["audit/**"]
+    paths:
+      - '.github/workflows/gas-source-audit.yml'
 
 permissions:
   contents: write
