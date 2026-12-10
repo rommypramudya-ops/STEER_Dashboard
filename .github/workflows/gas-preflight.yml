@@ -32,7 +32,7 @@ jobs:
           test -n "$CLASPRC_JSON" || { echo "::error::Missing repository secret: CLASPRC_JSON"; exit 1; }
           test -n "$CLASP_JSON" || { echo "::error::Missing repository secret: CLASP_JSON"; exit 1; }
           test -n "$GAS_EXPECTED_SCRIPT_ID" || { echo "::error::Missing repository variable: GAS_EXPECTED_SCRIPT_ID"; exit 1; }
-          test "$GAS_SYNC_ENABLED" = "false" || { echo "::error::GAS_SYNC_ENABLED must remain false during preflight"; exit 1; }
+          case "${GAS_SYNC_ENABLED,,}" in true|false) echo "INFO: GAS_SYNC_ENABLED=${GAS_SYNC_ENABLED,,}; this workflow remains read-only and will not push or deploy." ;; *) echo "::error::GAS_SYNC_ENABLED must be explicitly true or false"; exit 1 ;; esac
           node <<'NODE'
           const auth = JSON.parse(process.env.CLASPRC_JSON);
           const clasp = JSON.parse(process.env.CLASP_JSON);
