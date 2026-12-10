@@ -3,7 +3,7 @@ name: Apps Script Read-Only Preflight
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "audit/**"]
     paths:
       - '.github/workflows/gas-preflight.yml'
 
